@@ -1,0 +1,7 @@
+variant_id,label,scenario,n_vans,infra,n_reps,demand_total_mean,service_rate_pct_mean,service_rate_pct_ci95,fail_rent_mean,fail_rent_ci95,fail_return_mean,fail_total_mean,fail_total_ci95,unavailability_min_mean,unavailability_min_ci95,van_km_mean,saved_total_mean,p_vs_base
+S1_base,S1: Bazowy (0 vanów),A,0,base,30,101973.4,90.31,0.07,14056.7,96.1,9899.3,23956.0,139.7,82155.2,544.0,0.0,0.0,1.0
+S6a_expand_0,"S6a: Rozbudowa doków (+375, 0 vanów)",A,0,expand,30,101973.4,90.61,0.07,13642.9,97.7,9905.2,23548.1,144.5,80989.3,535.2,0.0,407.9,1.344e-30
+S6b_new_0,S6b: +15 nowych stacji (0 vanów),A,0,new_stations,30,101935.9,90.93,0.08,13228.3,109.7,9013.4,22241.7,207.0,83511.9,682.5,0.0,1714.3,7.831e-17
+S3_pred_4,"S3: Predykcyjny (4 vany C, baza)",C,4,base,30,101973.4,93.92,0.08,9091.5,112.1,7667.8,16759.3,158.3,65193.4,572.9,491.7,7196.8,1.863e-9
+S6c_hybrid_2,S6c: Hybryda (+15 stacji + 2 vany C),C,2,new_stations,30,101935.9,92.87,0.08,10543.9,110.2,7711.1,18255.0,187.4,73485.7,626.5,226.7,5701.1,3.373e-32
+S6d_hybrid_4,S6d: Maksimum (+15 stacji + 4 vany C),C,4,new_stations,30,101935.9,94.28,0.07,8547.1,100.2,6460.2,15007.3,167.8,63440.6,566.2,476.8,8948.7,1.921e-39
