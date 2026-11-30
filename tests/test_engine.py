@@ -465,7 +465,7 @@ def test_batch_experiments_crn_and_warmup(tmp_path: Path):
     spec.loader.exec_module(batch_mod)
 
     grid_all = batch_mod.build_experiment_grid("all")
-    assert len(grid_all) == 26
+    assert len(grid_all) == 33
 
     stations = _toy_stations()
     ids, lam_df, od_df = _toy_tables()

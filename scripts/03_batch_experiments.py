@@ -31,6 +31,14 @@ from strategies.base import BaseStrategy, ScenarioA
 from strategies.predictive import ScenarioC
 from strategies.reactive import ScenarioB
 
+PRESET_CONFIG_MAP: dict[tuple[str, int, str, str], str] = {
+    ("A", 0, "weekday", "dry"): "S1",
+    ("B", 4, "weekday", "dry"): "S2",
+    ("C", 4, "weekday", "dry"): "S3",
+    ("C", 2, "weekday", "rain"): "S4",
+    ("C", 4, "weekend", "dry"): "S5",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class ExperimentConfig:
@@ -48,15 +56,24 @@ class ExperimentConfig:
     def effective_horizon_min(self) -> int:
         return int(self.horizon_min) if self.scenario == "C" else 0
 
-    def is_baseline(self) -> bool:
+    def has_default_hyperparams(self) -> bool:
         return (
-            self.day_type == "weekday"
-            and self.weather == "dry"
-            and int(self.van_capacity) == VAN_CAPACITY_DEFAULT
+            int(self.van_capacity) == VAN_CAPACITY_DEFAULT
             and round(float(self.thr_low), 4) == THR_LOW_DEFAULT
             and round(float(self.thr_high), 4) == THR_HIGH_DEFAULT
             and (self.scenario != "C" or int(self.horizon_min) == HORIZON_MIN_DEFAULT)
         )
+
+    def is_baseline(self) -> bool:
+        return self.day_type == "weekday" and self.weather == "dry" and self.has_default_hyperparams()
+
+    def preset_id(self) -> str | None:
+        if not self.has_default_hyperparams():
+            return None
+        return PRESET_CONFIG_MAP.get((self.scenario, int(self.n_vans), self.day_type, self.weather))
+
+    def should_save_snapshot(self) -> bool:
+        return self.is_baseline() or self.preset_id() is not None
 
     def run_id(self, seed: int) -> str:
         return format_run_id(
@@ -129,8 +146,9 @@ def build_experiment_grid(
     suite: str = "all",
     fleet_sizes: tuple[int, ...] = (1, 2, 4, 6, 8),
     rain_fleet_sizes: tuple[int, ...] = (2, 4, 6),
+    weekend_fleet_sizes: tuple[int, ...] = (2, 4),
 ) -> list[ExperimentConfig]:
-    """Buduje siatkę konfiguracji eksperymentalnych pod hipotezy H1–H6 oraz analizę wrażliwości."""
+    """Buduje siatkę konfiguracji eksperymentalnych pod hipotezy H1–H6, S4/S5 oraz wrażliwość."""
     configs: list[ExperimentConfig] = []
 
     if suite in ("all", "core"):
@@ -149,7 +167,7 @@ def build_experiment_grid(
             )
 
     if suite in ("all", "sensitivity"):
-        # Blok 3a: Wpływ pogody (deszcz vs brak opadów — Hipoteza H6)
+        # Blok 3a: Wpływ pogody (deszcz vs brak opadów — Scenariusz S4, Hipoteza H6)
         configs.append(
             ExperimentConfig(scenario="A", n_vans=0, horizon_min=0, weather="rain", block="weather_rain")
         )
@@ -227,6 +245,61 @@ def build_experiment_grid(
                     block="sens_capacity",
                 )
             )
+
+    if suite in ("all", "sensitivity", "weekend"):
+        # Blok 4: Scenariusz S5 — Weekend rekreacyjny (dry + rain)
+        configs.append(
+            ExperimentConfig(
+                scenario="A",
+                n_vans=0,
+                horizon_min=0,
+                day_type="weekend",
+                weather="dry",
+                block="weekend",
+            )
+        )
+        for n_v in weekend_fleet_sizes:
+            configs.append(
+                ExperimentConfig(
+                    scenario="B",
+                    n_vans=n_v,
+                    horizon_min=0,
+                    day_type="weekend",
+                    weather="dry",
+                    block="weekend",
+                )
+            )
+        for n_v in weekend_fleet_sizes:
+            configs.append(
+                ExperimentConfig(
+                    scenario="C",
+                    n_vans=n_v,
+                    horizon_min=HORIZON_MIN_DEFAULT,
+                    day_type="weekend",
+                    weather="dry",
+                    block="weekend",
+                )
+            )
+        configs.append(
+            ExperimentConfig(
+                scenario="A",
+                n_vans=0,
+                horizon_min=0,
+                day_type="weekend",
+                weather="rain",
+                block="weekend",
+            )
+        )
+        configs.append(
+            ExperimentConfig(
+                scenario="C",
+                n_vans=2,
+                horizon_min=HORIZON_MIN_DEFAULT,
+                day_type="weekend",
+                weather="rain",
+                block="weekend",
+            )
+        )
 
     return configs
 
@@ -342,7 +415,7 @@ def _execute_seed_configs(
         need_snapshot = (
             save_snapshots_seed is not None
             and int(seed) == int(save_snapshots_seed)
-            and cfg.is_baseline()
+            and cfg.should_save_snapshot()
             and snapshots_dir is not None
         )
 
@@ -361,9 +434,18 @@ def _execute_seed_configs(
             stations_file=stations_file,
             init_bikes=init_bikes,
         )
+        extra_params: dict[str, object] = {
+            "weather_mult": round(w_mult, 4),
+            "warmup_days": int(warmup_days),
+        }
+        preset = cfg.preset_id()
+        if preset is not None:
+            extra_params["preset"] = preset
+            extra_params["infra"] = "base"
+
         res = engine.run(
             stream,
-            extra_params={"weather_mult": round(w_mult, 4), "warmup_days": int(warmup_days)},
+            extra_params=extra_params,
             record_snapshots=need_snapshot,
             run_id=cfg.run_id(seed),
         )
@@ -446,7 +528,7 @@ def summarize_batch_results(runs_df: pl.DataFrame) -> pl.DataFrame:
             pl.col("bikes_moved").mean().alias("bikes_moved_mean"),
             pl.col("bikes_per_km").mean().alias("bikes_per_km_mean"),
         )
-        .sort("weather", "van_capacity", "thr_low", "horizon_min", "n_vans", "scenario")
+        .sort("day_type", "weather", "van_capacity", "thr_low", "horizon_min", "n_vans", "scenario")
     )
 
     n_arr = agg_df["n_reps"].to_numpy()
@@ -461,25 +543,25 @@ def summarize_batch_results(runs_df: pl.DataFrame) -> pl.DataFrame:
 
 
 def print_batch_summary(summary_df: pl.DataFrame) -> None:
-    print("\n" + "=" * 116)
+    print("\n" + "=" * 126)
     print(
-        f"{'Scen':<4} {'N':>2} {'Wx':<4} {'K':>3} {'Thr':<9} {'H':>3} | "
+        f"{'Scen':<4} {'N':>2} {'Day':<7} {'Wx':<4} {'K':>3} {'Thr':<9} {'H':>3} | "
         f"{'Reps':>4} {'SL [%]':>7} {'Fail Total (±95% CI)':>21} "
         f"{'Empty Min (±95% CI)':>22} {'Full Min':>10} {'Van km':>8} {'Moved':>7}"
     )
-    print("-" * 116)
+    print("-" * 126)
     for row in summary_df.iter_rows(named=True):
         thr_str = f"{round(row['thr_low'] * 100)}/{round(row['thr_high'] * 100)}%"
         fail_str = f"{row['fail_total_mean']:7.0f} ± {row['fail_total_ci95']:5.0f}"
         emp_str = f"{row['empty_min_mean']:8.0f} ± {row['empty_min_ci95']:5.0f}"
         print(
-            f"{row['scenario']:<4} {row['n_vans']:>2} {row['weather']:<4} "
+            f"{row['scenario']:<4} {row['n_vans']:>2} {row['day_type']:<7} {row['weather']:<4} "
             f"{row['van_capacity']:>3} {thr_str:<9} {row['horizon_min']:>3} | "
             f"{row['n_reps']:>4} {row['sl_pct_mean']:>6.2f}% {fail_str:>21} "
             f"{emp_str:>22} {row['full_min_mean']:>10.0f} {row['van_km_mean']:>8.1f} "
             f"{row['bikes_moved_mean']:>7.0f}"
         )
-    print("=" * 116 + "\n")
+    print("=" * 126 + "\n")
 
 
 def run_batch_experiments(
@@ -590,9 +672,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--suite",
-        choices=["all", "core", "sensitivity"],
+        choices=["all", "core", "sensitivity", "weekend"],
         default="all",
-        help="Zestaw eksperymentów do uruchomienia (all=780 przebiegów, core=330, sensitivity=450)",
+        help="Zestaw eksperymentów do uruchomienia (all=990 przebiegów, core=330, sensitivity=660, weekend=210)",
     )
     parser.add_argument(
         "--workers",
