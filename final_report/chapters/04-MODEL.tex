@@ -1,0 +1,243 @@
+\chapter{MODEL FORMALNY}\label{ch:procedure}
+
+Opracowany model symulacyjny łączy paradygmat symulacji zdarzeń dyskretnych w czasie ciągłym $t \in [0, T_{\text{day}}]$ ($T_{\text{day}} = 86\,400\text{ s}$) z modelowaniem wieloagentowym użytkowników oraz floty furgonetek relokacyjnych.
+
+\section{Przestrzeń modelu i metryka miejska}
+
+Sieć rowerów miejskich reprezentowana jest jako zbiór stacji wewnętrznych \newline $\mathcal{S} = \{1, \dots, N_{\text{st}}\}$ ($N_{\text{st}} = 383$) rozszerzony o wirtualny węzeł zewnętrzny $\text{EXT}$ o nieskończonej pojemności. Każda stacja $i \in \mathcal{S}$ opisana jest wektorem atrybutów: współrzędnymi geograficznymi $(\text{lat}_i, \text{lon}_i)$, pojemnością doków $C_i \in \mathbb{N}_+$, chwilową liczbą dostępnych rowerów $B_i(t) \in \{0, 1, \dots, C_i\}$ oraz uporządkowaną rosnąco wg odległości listą stacji sąsiednich $\mathcal{N}_i = \{j \in \mathcal{S} \setminus \{i\} : d_{\text{hav}}(i, j) \le R_{\text{walk}}\}$ w promieniu $R_{\text{walk}} = 500\text{ m}$.
+
+Ze względu na ortogonalną siatkę ulic Manhattanu obróconą o kąt $\theta = 29^\circ$ względem osi geograficznych, odległość drogowa pomiędzy punktami $i$ oraz $j$ obliczana jest w obróconej metryce manhattańskiej ($L_1$):
+\begin{equation}
+\label{eq:manhattan_dist}
+\begin{aligned}
+\Delta x' &= \Delta x \cos\theta + \Delta y \sin\theta, \\
+\Delta y' &= -\Delta x \sin\theta + \Delta y \cos\theta, \\
+d_{\text{Man}}(i, j) &= |\Delta x'| + |\Delta y'|,
+\end{aligned}
+\end{equation}
+gdzie $\Delta x$ i $\Delta y$ oznaczają rzutowane przesunięcia w metrach wzdłuż równoleżnika i południka.
+
+\section{Model stochastyczny popytu i przejazdów}
+
+\subsection{Niejednorodny Proces Poissona i korekta cenzurowania}
+
+Strumień przybyć klientów na stację $i \in \mathcal{S} \cup \{\text{EXT}\}$ w dniu typu $d \in \{\text{weekday}, \text{weekend}\}$ modelowany jest jako NHPP z przedziałami stałej intensywności $\lambda_{i,d}(s)$ zdefiniowanej w $96$ slotach 15-minutowych ($s \in \{0, \dots, 95\}$, $\Delta t = 0{,}25\text{ h}$).
+
+W celu usunięcia prawostronnego cenzurowania popytu z migawek GBFS wyznaczany jest współczynnik ekspozycji stacji:
+\begin{equation}
+\label{eq:exposure}
+\text{exposure\_frac}(i, d, s) = \max\!\left(\frac{1}{|T_{d,s}|} \sum_{t \in T_{d,s}} \mathbb{I}\big(B_i^{\text{GBFS}}(t) > 0\big),\; \varepsilon_{\min}\right),
+\end{equation}
+gdzie $\varepsilon_{\min} = 0{,}20$. Skorygowana intensywność przybyć uwzględniająca mnożnik pogodowy $w \in \{w_{\text{dry}} = 1{,}00,\; w_{\text{rain}} = 0{,}55\}$ wynosi:
+\begin{equation}
+\label{eq:lambda_corr}
+\begin{aligned}
+\lambda_{\text{raw}}(i, d, s) &= \frac{N_{\text{rent}}(i, d, s)}{D_d \cdot 0{,}25}, \\
+\lambda_{i, d, w}(s) &= w \cdot \frac{\lambda_{\text{raw}}(i, d, s)}{\text{exposure\_frac}(i, d, s)}.
+\end{aligned}
+\end{equation}
+
+\subsection{Macierz przejść OD i rozkład czasu przejazdu}
+
+Warunkowe prawdopodobieństwo wyboru stacji docelowej $j$ przy starcie ze stacji $i$ w godzinie $h \in \{0, \dots, 23\}$ estymowane jest z wygładzaniem empirycznym Bayesowskim ($\alpha = 5{,}0$) w kierunku całodobowego profilu stacji $P_{\text{day}}(j \mid i, d)$:
+\begin{equation}
+\label{eq:od_bayes}
+P(j \mid i, d, h) = \frac{n_{ij}(d, h) + \alpha \cdot P_{\text{day}}(j \mid i, d)}{\sum_{k} n_{ik}(d, h) + \alpha}.
+\end{equation}
+
+Czas przejazdu $T_{ij}$ pomiędzy stacjami $i$ i $j$ modelowany jest rozkładem log-normalnym obciętym do przedziału $[30\text{ s}, 14\,400\text{ s}]$:
+\begin{equation}
+\label{eq:lognorm}
+\ln T_{ij} \sim \mathcal{N}(\mu_{ij}, \sigma_{ij}^2), \qquad \sigma_{ij} \ge 0{,}05.
+\end{equation}
+Dla par o liczbie obserwacji $n_{ij} < 5$ stosowana jest hierarchiczna imputacja wykorzystująca odległość $d_{\text{Man}}(i, j)$, bazową prędkość rowerową $v_{\text{bike}} = 12{,}0\text{ km/h}$ ($3{,}33\text{ m/s}$) oraz odchylenie $\sigma_{\text{fb}} = 0{,}35$:
+\begin{equation}
+\label{eq:dur_fallback}
+\mu_{\text{fb}}(i, j) = \ln\!\left(\max\!\left(\frac{d_{\text{Man}}(i, j)}{v_{\text{bike}}},\; 120\text{ s}\right)\right).
+\end{equation}
+
+\subsection{Generator strumienia zgłoszeń (Lewis--Shedler + CRN)}
+
+Strumień zgłoszeń generowany jest przed uruchomieniem pętli zdarzeń metodą przerzedzania Lewisa--Shedlera \cite{LewisShedler_1979} (Algorytm~\ref{alg:thinning}). Wstępne wylosowanie wszystkich atrybutów podróży z deterministycznego ziarna gwarantuje ścisłą realizację metody CRN): dla każdego scenariusza (A, B, C, S6) system poddawany jest identycznemu ciągowi przybyć klientów.
+
+\begin{algorithm}[!htbp]
+\caption{Generator strumienia klientów NHPP}
+\label{alg:thinning}
+\small
+\algorithmicrequire{ Tabela intensywności $\lambda_{i,d,w}(s)$, dystrybuanty $\text{CDF}_{\text{OD}}$, parametry $(\mu_{ij}, \sigma_{ij})$, ziarno \texttt{seed}} \\
+\algorithmicensure{ Posortowana lista zdarzeń $\mathcal{E}_{\text{arr}} = \{(t, i, j, T_{ij}, U_{\text{walk}})\}$}
+\begin{algorithmic}[1]
+\STATE Zainicjalizuj deterministyczny generator \texttt{rng} $\gets \text{PCG64}(\texttt{seed})$; $\mathcal{E}_{\text{arr}} \gets \emptyset$
+\FOR{każde źródło $i \in \mathcal{S} \cup \{\text{EXT}\}$}
+    \STATE $\lambda_{\max} \gets \max_{s \in \{0,\dots,95\}} \lambda_{i,d,w}(s)$
+    \IF{$\lambda_{\max} \le 0$}
+        \STATE \textbf{continue}
+    \ENDIF
+    \STATE $t \gets 0$
+    \WHILE{$t < T_{\text{day}}$}
+        \STATE Wylosuj $\Delta t \sim \text{Exp}(\lambda_{\max} / 3600)$; \quad $t \gets t + \Delta t$
+        \IF{$t \ge T_{\text{day}}$}
+            \STATE \textbf{break}
+        \ENDIF
+        \STATE $s \gets \min(\lfloor t / 900 \rfloor, 95)$; \quad $h \gets \lfloor t / 3600 \rfloor$
+        \STATE Wylosuj $u \sim \mathcal{U}(0, 1)$
+        \IF{$u \le \lambda_{i,d,w}(s) / \lambda_{\max}$}
+            \STATE Wylosuj stację docelową $j$ przez odwrócenie $\text{CDF}_{\text{OD}}[i][h]$
+            \STATE Wylosuj $Z \sim \mathcal{N}(0, 1)$; \quad $T_{ij} \gets \text{clip}(\text{round}(e^{\mu_{ij} + \sigma_{ij} Z}), 30, 14\,400)$
+            \STATE Wylosuj $U_{\text{walk}} \sim \mathcal{U}(0, 1)$
+            \STATE Dodaj $(t, i, j, T_{ij}, U_{\text{walk}})$ do $\mathcal{E}_{\text{arr}}$
+        \ENDIF
+    \ENDWHILE
+\ENDFOR
+\STATE Posortuj $\mathcal{E}_{\text{arr}}$ leksykograficznie po $(t, i)$
+\RETURN $\mathcal{E}_{\text{arr}}$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Silnik zdarzeń dyskretnych i zachowanie agentów}
+
+Silnik DES przetwarza siedem typów zdarzeń umieszczonych w kolejce priorytetowej uporządkowanej według czasu $t$ oraz priorytetu przy równym czasie:
+\begin{enumerate}
+    \item \texttt{EV\_SNAPSHOT} (priorytet 0) -- cyklicznie co $900\text{ s}$ ($t = 0, 900, \dots, 86\,400$); wywołanie dyspozytora \texttt{on\_tick} i zapis migawki stanu;
+    \item \texttt{EV\_DISPATCH} (priorytet 1) -- rozpoczęcie ($06{:}00$) i zakończenie ($22{:}00$) zmiany furgonetek;
+    \item \texttt{EV\_VAN\_SERVICE} (priorytet 2) -- przyjazd furgonetki na stację lub zakończenie operacji załadunku/rozładunku;
+    \item \texttt{EV\_RETURN} (priorytet 3) -- planowany zwrot roweru na stacji docelowej;
+    \item \texttt{EV\_RETURN\_REDIR} (priorytet 4) -- ponowiona próba zwrotu po przekierowaniu z pełnej stacji;
+    \item \texttt{EV\_WALK\_ARRIVAL} (priorytet 5) -- przybycie pieszego klienta na sąsiednią stację;
+    \item \texttt{EV\_ARRIVAL} (priorytet 6) -- pierwotne przybycie klienta ze strumienia NHPP.
+\end{enumerate}
+
+W chwili $t = 0$ stan stacji inicjalizowany jest na poziomie $\alpha_0 = 50\%$ pojemności: $B_i(0) = \text{clip}(\text{round}(0{,}5 \cdot C_i), 0, C_i)$. Obsługa klienta przebiega według następujących reguł:
+\begin{itemize}
+    \item \textbf{Wypożyczenie:} Jeśli $B_i(t) > 0$, stan stacji maleje o 1 (\texttt{rentals\_ok++}) i planowane jest zdarzenie \texttt{EV\_RETURN} na stacji $j$ w chwili $t + T_{ij}$ (dla $j \neq \text{EXT}$). Jeśli $B_i(t) = 0$, naliczane jest \texttt{fail\_rent}. Gdy $U_{\text{walk}} < p_{\text{walk}} = 0{,}40$, klient wybiera najbliższą niepustą stację $k \in \mathcal{N}_i$ i idzie do niej z prędkością $v_{\text{walk}} = 1{,}35\text{ m/s}$ (\texttt{walk\_redirect++}, zdarzenie \texttt{EV\_WALK\_ARRIVAL} w chwili $t + d_{\text{Man}}(i, k) / v_{\text{walk}}$). W przeciwnym razie klient rezygnuje z usługi.
+    \item \textbf{Zwrot roweru:} Jeśli $B_j(t) < C_j$, rower zostaje zadokowany ($B_j \leftarrow B_j + 1$). Jeśli $B_j(t) = C_j$, naliczane jest \texttt{fail\_return}, a rowerzysta kieruje się z prędkością $v_{\text{bike}} = 3{,}33\text{ m/s}$ do najbliższej stacji z wolnym dokiem (maksymalnie $3$ próby przekierowania \texttt{EV\_RETURN\_REDIR}).
+    \item \textbf{Czas niedostępności stacji:} Czas przebywania stacji w stanie pustym (\texttt{empty\_station\_min}) oraz pełnym (\texttt{full\_station\_min}) całkowany jest dokładnie w czasie ciągłym przy każdej zmianie stanu $B_i(t)$.
+\end{itemize}
+
+Główną miarą jakości obsługi popytu w systemie jest \textbf{poziom obsługi} (\textbf{LoS}, w tabelach oznaczany jako \texttt{service\_rate\_pct}), definiowany jako odsetek wszystkich zgłoszeń klientów na stacjach wewnętrznych (\texttt{demand\_total}, bez wjazdów z węzła \texttt{EXT}), które zakończyły się udanym wypożyczeniem roweru:
+\begin{equation}
+\label{eq:los}
+\text{LoS} = \frac{\texttt{rentals\_ok}}{\texttt{demand\_total}} \cdot 100\%.
+\end{equation}
+Ponieważ licznik \texttt{rentals\_ok} obejmuje zarówno wypożyczenia bezpośrednie na stacji docelowej, jak i udane wypożyczenia zrealizowane po przekierowaniu pieszym (\texttt{EV\_WALK\_ARRIVAL}), suma wskaźników $\text{LoS} + \texttt{fail\_rent\_pct}$ może przekraczać $100\%$. Klient zastający pustą stację powiększa \texttt{fail\_rent}, lecz po udanym spacerze na sąsiednią stację zostaje ostatecznie obsłużony.
+
+\section{Model fizyczny agenta furgonetki (\texttt{VanAgent})}
+
+Flota $N$ furgonetek operuje w 16-godzinnej zmianie dziennej od $06{:}00$ ($21\,600\text{ s}$) do $22{:}00$ ($79\,200\text{ s}$). Każdy pojazd posiada ładowność $K$ rowerów (domyślnie $K = 25$), stan załadunku $L_v(t) \in [0, K]$, pozycję geograficzną, licznik kilometrów $\text{km}_v(t)$ oraz status ze zbioru $\{\text{off}, \text{idle}, \text{driving}, \text{servicing}\}$.
+
+Przed rozpoczęciem zmiany pojazdy rozmieszczane są równomiernie wzdłuż osi północ--południe Manhattanu według kwantyli rangi szerokości geograficznej stacji $i_{(k)} = \lfloor (k + 0{,}5) N_{\text{st}} / N \rfloor$. Czas przejazdu między stacjami wynosi:
+\begin{equation}
+\label{eq:van_drive}
+\tau_{\text{drive}}(i, j, t) = \max\!\left(60\text{ s},\; \text{round}\!\left(\frac{d_{\text{Man}}(i, j)}{v_{\text{van}}(t)}\right)\right),
+\end{equation}
+przy prędkości uwzględniającej ruch drogowy w godzinach szczytu w dni robocze:
+\begin{equation}
+\label{eq:van_speed}
+v_{\text{van}}(t) =
+\begin{cases}
+11{,}0\text{ km/h } (3{,}06\text{ m/s}), & t \in [07{:}00, 10{:}00) \cup [16{:}00, 19{:}00) \text{ (dni rob.)}, \\
+18{,}0\text{ km/h } (5{,}00\text{ m/s}), & \text{pozostałe godziny oraz weekendy}.
+\end{cases}
+\end{equation}
+Czas obsługi na stacji przy przeniesieniu $q$ rowerów wynosi:
+\begin{equation}
+\label{eq:van_service}
+\tau_{\text{service}}(q) =
+\begin{cases}
+120\text{ s} + 8\text{ s} \cdot q, & q > 0, \\
+30\text{ s}, & q = 0.
+\end{cases}
+\end{equation}
+W celu wyeliminowania efektu stadnego dyspozytor utrzymuje dwa zbiory rezerwacji aktywnych celów: $\mathcal{R}_{\text{pickup}}$ oraz $\mathcal{R}_{\text{dropoff}}$.
+
+\section{Strategie sterowania relokacją (Scenariusze A, B, C) i rozbudowa S6}
+
+\subsection{Scenariusz A (Bazowy / Nocny Reset)}
+Brak dziennej relokacji interwencyjnej ($N = 0$ furgonetek). Jedyną operacją jest inicjalizacja o północy na poziomie $\alpha_0 = 50\%$.
+
+\subsection{Scenariusz B (Reaktywny / Progowy)}
+Dyspozytor podejmuje decyzje wyłącznie na podstawie bieżącego zapełnienia $\text{fill}_i(t) = B_i(t) / C_i$ ($H = 0$), reagując po przekroczeniu progów alarmowych $\text{thr\_low} = 10\%$ (alarm pustki $\mathcal{A}_{\text{empty}}$) lub $\text{thr\_high} = 90\%$ (alarm przepełnienia $\mathcal{A}_{\text{full}}$). Dla wolnej, pustej furgonetki znajdującej się na stacji $c$ dobierany jest najpierw biorca $d^*$, a następnie dawca $s^*$:
+\begin{equation}
+\label{eq:scen_b}
+\begin{aligned}
+d^* &= \arg\max_{j} \frac{\big(\lambda_{\text{out}, j}(s) + 1\big)\big(1 - \text{fill}_j(t)\big)}{d_{\text{km}}(c, j) + 0{,}40}, \\
+s^* &= \arg\max_{i} \frac{\big(\lambda_{\text{in}, i}(s) + 1\big)\max\big(\text{fill}_i(t) - 0{,}45;\; 0{,}05\big)}{d_{\text{km}}(c, i) + 0{,}50\, d_{\text{km}}(i, d^*) + 0{,}35}.
+\end{aligned}
+\end{equation}
+Na stacji dawcy pojazd pobiera nadwyżkę ponad stały poziom bezpieczny $45\% C_i$, a na stacji biorcy rozładowuje do pułapu $85\% C_j$.
+
+\subsection{Scenariusz C (Predykcyjny / Wyprzedzający)}
+Strategia predykcyjna kompensuje 20--35-minutowe opóźnienie transportowe poprzez całkowanie wyestymowanych natężeń NHPP w kroczącym horyzoncie czasowym $H$ (domyślnie $H = 60\text{ min}$):
+\begin{equation}
+\label{eq:forecast}
+\begin{aligned}
+E_{\text{out}, i}(t, H) &= \int_{t}^{t+H} \lambda_{\text{out}, i}(\tau)\,d\tau, \qquad
+E_{\text{in}, i}(t, H) = \int_{t}^{t+H} \lambda_{\text{in}, i}(\tau)\,d\tau, \\
+\Delta \hat{B}_i(t, H) &= E_{\text{in}, i}(t, H) - E_{\text{out}, i}(t, H).
+\end{aligned}
+\end{equation}
+Prognozowane zapełnienie wynosi $\widehat{\text{fill}}_i = \text{clip}(B_i(t) + \Delta \hat{B}_i, 0, C_i) / C_i$. Dla każdej stacji wyznaczany jest oczekiwany niedobór (\texttt{shortage}) lub nadmiar (\texttt{overflow}) względem buforowanych progów ($\text{thr\_low} + 0{,}04$, $\text{thr\_high} - 0{,}04$):
+\begin{equation}
+\label{eq:shortage}
+\begin{aligned}
+\text{shortage}_i &= \max\!\Big(0,\; (\text{thr\_low} + 0{,}04) C_i - \big(B_i(t) + \Delta\hat{B}_i\big)\Big), \\
+\text{overflow}_i &= \max\!\Big(0,\; \big(B_i(t) + \Delta\hat{B}_i\big) - (\text{thr\_high} - 0{,}04) C_i\Big).
+\end{aligned}
+\end{equation}
+Korzyść operacyjna z interwencji u biorcy $j$ i dawcy $i$ definiowana jest jako:
+\begin{equation}
+\label{eq:benefit}
+\begin{aligned}
+\text{benefit}_D(j) &= 1{,}6\,\text{shortage}_j + E_{\text{out}, j}\big(0{,}55(1-\text{fill}_j)^2 + 0{,}45(1-\widehat{\text{fill}}_j)^2\big) \\
+&\quad + 9\,\mathbb{I}(B_j=0) + 5\,\mathbb{I}(\text{fill}_j \le \text{thr\_low}), \\
+\text{benefit}_S(i) &= 1{,}6\,\text{overflow}_i + E_{\text{in}, i}\big(0{,}45(\text{fill}_i-0{,}40)^2 + 0{,}55(\widehat{\text{fill}}_i-0{,}40)^2\big) \\
+&\quad + 9\,\mathbb{I}(B_i=C_i) + 5\,\mathbb{I}(\text{fill}_i \ge \text{thr\_high}).
+\end{aligned}
+\end{equation}
+Następnie dyspozytor dokonuje łącznej optymalizacji macierzowej $25 \times 25$ najlepszych par $(i, j)$ z uwzględnieniem wykorzystania ładowności $\text{qty\_factor}_{ij} = \text{clip}(\min(K, \text{avail}_i, \text{free}_j)/K,\; 0{,}30,\; 1{,}0)$:
+\begin{equation}
+\label{eq:pair_score}
+\text{pair\_score}(i, j) = \frac{\big(\text{benefit}_S(i) + \text{benefit}_D(j)\big)\cdot \text{qty\_factor}_{ij}}{d_{\text{km}}(c, i) + 0{,}65\,d_{\text{km}}(i, j) + 0{,}45}, \quad i \neq j.
+\end{equation}
+Liczba rowerów pozostawiana u dawcy dostosowuje się dynamicznie do prognozy $\Delta\hat{B}_i$:
+\begin{equation}
+\label{eq:target_keep}
+\begin{aligned}
+k_i^{\text{raw}} &= \text{round}\!\big(0{,}44 C_i - 0{,}60\max(0, \Delta\hat{B}_i) + 0{,}50\max(0, -\Delta\hat{B}_i)\big), \\
+\text{target\_keep}_i &= \text{clip}\!\Big(k_i^{\text{raw}},\; \max\big(4, \text{round}(0{,}22 C_i)\big),\; \text{round}(0{,}60 C_i)\Big).
+\end{aligned}
+\end{equation}
+Pozwala to na głębokie opróżnianie stacji w Midtown (do $22\% C_i$) tuż przed poranną falą zwrotów oraz ochronę zapasu (do $60\% C_i$) na stacjach zagrożonych odpływem. Przebieg logiki dyspozytorskiej przedstawia Algorytm~\ref{alg:predictive}.
+
+\begin{algorithm}[!htbp]
+\caption{Algorytm dyspozytorski strategii predykcyjnej (Scenariusz C)}
+\label{alg:predictive}
+\small
+\algorithmicrequire{ Chwila $t \in [21\,600, 79\,200]$, stan sieci $B(t)$, horyzont $H$, wolne vany $\mathcal{V}_{\text{idle}}$} \\
+\algorithmicensure{ Przydział zleceń przejazdu i rezerwacji stacji dla wolnych furgonetek}
+\begin{algorithmic}[1]
+\STATE Dla każdej stacji $i \in \mathcal{S}$ oblicz $E_{\text{out}, i}, E_{\text{in}, i}, \Delta\hat{B}_i$ w oknie $[t, \min(T_{\text{day}}, t+H)]$ (wzór~\ref{eq:forecast})
+\STATE Wyznacz $\text{shortage}_i$, $\text{overflow}_i$, $\text{benefit}_D(i)$ oraz $\text{benefit}_S(i)$ (wzory~\ref{eq:shortage}--\ref{eq:benefit})
+\FOR{każda wolna furgonetka $v \in \mathcal{V}_{\text{idle}}$ na stacji $c$}
+    \IF{$L_v > 0$}
+        \STATE Wybierz niezarezerwowanego biorcę $d^* \notin \mathcal{R}_{\text{dropoff}}$ maksymalizującego $\text{benefit}_D(j) / (d_{\text{km}}(c, j) + 0{,}35)$
+        \IF{istnieje $d^*$ oraz $t + \tau_{\text{drive}}(c, d^*, t) + 120 \le 79\,200$}
+            \STATE Dodaj $d^*$ do $\mathcal{R}_{\text{dropoff}}$ i zaplanuj zdarzenie \texttt{EV\_VAN\_SERVICE}
+        \ENDIF
+    \ELSE
+        \STATE Wybierz do 25 najlepszych kandydatów dawców $\mathcal{C}_S$ ($\notin \mathcal{R}_{\text{pickup}}$) i biorców $\mathcal{C}_D$ ($\notin \mathcal{R}_{\text{dropoff}}$)
+        \STATE Wyznacz parę $(s^*, d^*) = \arg\max_{i \in \mathcal{C}_S, j \in \mathcal{C}_D, i \neq j} \text{pair\_score}(i, j)$ (wzór~\ref{eq:pair_score})
+        \IF{istnieje $(s^*, d^*)$ oraz $t + \tau_{\text{drive}}(c, s^*, t) + 120 \le 79\,200$}
+            \STATE Zarezerwuj $s^* \in \mathcal{R}_{\text{pickup}}$, zapamiętaj cel $d^*$ i wyślij vana $v$ na stację $s^*$
+        \ENDIF
+    \ENDIF
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Rozszerzenie infrastrukturalne (Scenariusz S6)}
+W celu oceny alternatywy inwestycyjnej (CAPEX vs OPEX) zdefiniowano moduł modyfikacji topologii sieci (\texttt{src/engine/infrastructure.py}) na podstawie 15 najbardziej przeciążonych stacji zidentyfikowanych w przebiegu bazowym S1:
+\begin{itemize}
+    \item \textbf{Wariant S6a (Rozbudowa doków):} Zwiększenie pojemności każdej z 15 stacji TOP-15 o $+25$ doków (łącznie $+375$ doków w sieci, bez furgonetek).
+    \item \textbf{Warianty S6b--S6d (Nowe stacje satelitarne):} Dodanie 15 nowych stacji (\texttt{NEW\_01}--\texttt{NEW\_15}, po $48$ doków = $+720$ doków) umieszczonych w odległości $215\text{--}249\text{ m}$ wzdłuż siatki ulic Manhattanu od ognisk przeciążeń. Każda stacja satelitarna przejmuje $35\%$ lokalnego popytu stacji macierzystej oraz wchodzi do jej listy sąsiadów $\mathcal{N}_i$ jako bliski bufor przekierowań pieszych i zwrotów. Warianty testowano bez floty (\textbf{S6b}), z 2 vanami C (\textbf{S6c}) oraz z 4 vanami C (\textbf{S6d}).
+\end{itemize}

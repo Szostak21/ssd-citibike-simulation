@@ -1,0 +1,169 @@
+\usepackage{polski}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+% Be careful about changing styles
+\RequirePackage{graphicx}
+\RequirePackage{algorithmic}
+\RequirePackage{algorithm}
+\RequirePackage{mathtools}
+\RequirePackage{amsthm}
+\RequirePackage{amssymb}
+\RequirePackage{amsmath}
+\RequirePackage[a4paper, top=1.25in, bottom=1.0in, left=1.5in, right=1.0in]{geometry}
+\RequirePackage{times}
+\RequirePackage{cite}
+\RequirePackage{url}
+\RequirePackage{listings}
+\RequirePackage{multirow}
+\RequirePackage[final, colorlinks, linkcolor=black, citecolor=blue, urlcolor=black]{hyperref}
+
+% Prevent math from being upcased
+\RequirePackage{textcase}
+
+% Definition macros
+\def\ju{Akademia Górniczo-Hutnicza im. Stanisława Staszica w Krakowie}
+\def\dept{Wydział EAIiIB / Katedra Informatyki Stosowanej}
+
+% sets spacing between paragraphs
+\parskip 2.5mm
+
+% Clever referencing
+\RequirePackage{cleveref}
+
+% Caption setup
+\RequirePackage{caption}
+\captionsetup[table]{skip=2.50mm}
+
+% 1.5 spacing
+\RequirePackage{setspace}
+\onehalfspacing
+\RequirePackage{xspace}
+
+% sets leading space for paragraphs
+\parindent 0.0mm
+
+% Report parameters
+\def\ReportNumber{\input{parameters/ReportNumber.txt}\unskip}
+\def\ReportTitle{\input{parameters/ReportTitle.txt}\unskip}
+\def\ReportSubmissionDate{\input{parameters/ReportSubmissionDate.txt}\unskip}
+\def\CourseDetails{\input{parameters/course.txt}\unskip}
+\def\StudentName{\input{parameters/StudentName.txt}\unskip}
+\def\SupervisorName{\input{parameters/supervisor.txt}\unskip}
+\def\session{\input{parameters/session.txt}\unskip}
+
+% Title page
+\def\thesistitlepage{
+  \thispagestyle{empty}
+  \begin{center}
+    \vspace*{\stretch{2}}
+    \textbf{\Large\textsc{\ReportNumber}}
+    \vspace*{\stretch{1}}
+
+    \textbf{\Large\textsc{\ReportTitle}}
+
+    \vspace*{\stretch{1}}
+    \textbf{\large\textsc{\CourseDetails}}
+
+    \vspace*{\stretch{2}}
+    {\large Autorzy projektu}\\
+    \vspace*{\stretch{1}}{\large \StudentName}\\
+
+    \vspace*{\stretch{2}}
+    {\large Opiekun projektu}\\
+    \vspace*{\stretch{1}}{\large \SupervisorName}\\
+
+    \vspace*{\stretch{3}}{\tiny.}\vspace*{\stretch{1}}
+    \includegraphics[height=40mm]{figures/agh_logo.eps}\\
+    \large \dept\\
+    {\Large \ju}\\
+    Kraków, Polska\\
+
+    \bigskip
+    \vspace*{\stretch{1}}
+    \ReportSubmissionDate
+  \end{center}
+}
+
+% Inclusion of lof and lot in toc
+\RequirePackage[nottoc,notbib]{tocbibind}
+\RequirePackage{tocloft}
+\RequirePackage{etoolbox}
+\newtoggle{suppress@lof}
+\newtoggle{suppress@lot}
+\newtoggle{suppress@lo@}
+
+\def\suppresslistoffigures{\global\toggletrue{suppress@lof}}
+\def\suppresslistoftables{\global\toggletrue{suppress@lot}}
+\def\suppresslistofalgorithms{\global\toggletrue{suppress@lo@}}
+
+\def\listsandtoc{
+  % Table of contents
+  \tableofcontents
+
+  % List of figures, if not suppressed
+  \iftoggle{suppress@lof}{\relax}{\cleardoublepage\listoffigures}
+
+  % List of tables, if not suppressed
+  \iftoggle{suppress@lot}{\relax}{\cleardoublepage\listoftables}
+}
+
+\def\reportab{
+  \cleardoublepage
+  \begingroup
+  \begin{center}
+    \textbf{{\Huge Wykaz skrótów}}\\[36pt]
+  \end{center}
+  \addcontentsline{toc}{chapter}{\textbf{Wykaz skrótów}}
+  \input{pages/abbr.tex}
+  \endgroup
+}
+
+\def\reportabstract{
+  \begingroup
+  \begin{center}
+    \textbf{{\Huge Streszczenie}}\\[36pt]
+  \end{center}
+  \addcontentsline{toc}{chapter}{\textbf{Streszczenie}}
+  \input{pages/abstract.tex}
+  \endgroup
+}
+
+% Starting materials
+\def\st@rtingm@teri@ls{
+  \thesistitlepage
+
+  \cleardoublepage
+  \pagenumbering{roman}
+  \setcounter{page}{2}
+
+  \cleardoublepage
+  \listsandtoc
+
+  \reportab
+
+  \cleardoublepage
+  \reportabstract
+  \cleardoublepage
+}
+
+\usepackage{fancyhdr}
+
+\AtBeginDocument{\st@rtingm@teri@ls
+\fancyfoot[C]{\thepage}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.0mm}
+\renewcommand{\footrulewidth}{0.0mm}
+
+\pagenumbering{arabic}
+\pagestyle{fancy}
+\lhead{\leftmark}
+\chead{}
+\rhead{\thepage}
+\cfoot{}
+\lfoot{}
+\rfoot{}
+\renewcommand{\headrule}{}
+}
+
+\endinput

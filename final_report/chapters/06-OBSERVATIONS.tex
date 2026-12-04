@@ -1,0 +1,323 @@
+\chapter{REZULTATY SYMULACJI}\label{ch:experimental_result}
+
+Wszystkie eksperymenty symulacyjne przeprowadzono na zsynchronizowanym zbiorze danych z września 2026 r. oraz $2\,684$ migawek GBFS dla sieci $383$ stacji Dolnego Manhattanu. W badaniach porównawczych zastosowano $M = 30$ niezależnych replikacji z metodą wspólnych liczb losowych (\texttt{seed = 1..30}) oraz dwustronne 95\% przedziały ufności $t$-Studenta.
+
+\section{Walidacja dwuetapowa modelu na Tygodniu 4 (Hipoteza H0)}
+
+Przed rozpoczęciem optymalizacji strategii przeprowadzono dwuetapową walidację krzyżową w czasie na niezależnym zbiorze testowym Tygodnia 4 (\texttt{2026-09-24}--\texttt{2026-09-30}, $501\,410$ przejazdów) przy parametrach zamrożonych na Tygodniach 1--3. W Tygodniu 4 wystąpiły $4$ pogodne dni robocze (średnio $88\,401{,}8$ wypożyczeń/dobę) oraz $1$ ulewny poniedziałek \texttt{2026-09-28} ($13{,}7\text{ mm}$ opadu, $48\,630$ wypożyczeń, tj. dokładnie $55{,}0\%$ średniej z dni pogodnych -- w pełnej zgodności z wykalibrowanym mnożnikiem $w_{\text{rain}} = 0{,}55$).
+
+\subsection{Etap 1: Profile dobowe popytu i rozkład czasów przejazdu}
+
+Wyniki porównania symulowanych profili godzinowych ($M = 10$ replikacji) z danymi rzeczywistymi Tygodnia 4 zestawiono w Tabeli~\ref{tab:val_stage1} oraz na Rys.~\ref{fig:val_week4}A--C.
+
+\begin{table}[!htbp]
+\centering
+\caption{Dokładność odwzorowania dobowego profilu wypożyczeń i zwrotów w Tygodniu 4 (Etap 1 walidacji).}
+\label{tab:val_stage1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c r r r r c@{}}
+\toprule
+\textbf{Badany profil 24-godzinny} & \textbf{Empiria vs Symulacja} & \textbf{MAE} & \textbf{RMSE} & \textbf{MAPE} & \textbf{WAPE} & \textbf{Pearson $r$ ($p$)} \\
+\midrule
+Wypożyczenia -- dni pogodne (\texttt{dry}, 4 dni) & $88\,402$ vs $94\,657$ & 265,06 & 334,83 & \textbf{11,44\%} & 7,20\% & \textbf{0,9971} ($4{,}2\cdot 10^{-26}$) \\
+\myrowcolour
+Wypożyczenia -- 5 dni roboczych (ważone) & $80\,447$ vs $86\,655$ & 273,84 & 309,24 & \textbf{13,09\%} & 8,17\% & \textbf{0,9978} ($1{,}8\cdot 10^{-27}$) \\
+Zwroty -- dni pogodne (\texttt{dry}, 4 dni) & $88\,502$ vs $91\,607$ & 200,31 & 288,89 & \textbf{7,65\%} & 5,43\% & \textbf{0,9949} ($1{,}9\cdot 10^{-23}$) \\
+\myrowcolour
+Zwroty -- 5 dni roboczych (ważone) & $80\,220$ vs $83\,832$ & 185,08 & 237,40 & \textbf{7,02\%} & 5,54\% & \textbf{0,9965} ($3{,}3\cdot 10^{-25}$) \\
+Wypożyczenia -- dzień deszczowy (\texttt{28.09}) & $48\,630$ vs $54\,646$ & 515,03 & 643,33 & 40,03\% & 25,42\% & \textbf{0,9563} ($3{,}1\cdot 10^{-13}$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Wszystkie profile spełniają z dużym zapasem kryteria $r > 0{,}95$ oraz $\text{MAPE} < 15\%$. Weryfikacja rozkładu czasów przejazdu testem Kołmogorowa--Smirnowa (Empiria: mediana $572\text{ s}$, średnia $725{,}7\text{ s}$; Symulacja: mediana $626\text{ s}$, średnia $789{,}7\text{ s}$) dała $D_{\text{KS}} = 0{,}0501$ na pełnej próbie oraz $D_{\text{KS}} = 0{,}0620$ ($p = 0{,}2919 > 0{,}05$) dla losowej próby $n = 500$, co potwierdza zgodność rozkładów.
+
+\subsection{Etap 2: Odtworzenie ukrytej relokacji i krzywych zapełnienia GBFS}
+
+Dla każdej stacji $i$ i slotu $s$ odtworzono rzeczywistą, ukrytą relokację operatora:
+\begin{equation}
+\label{eq:hidden_reloc}
+\begin{aligned}
+\Delta R_i^{\text{hidden}}(s) &= \Big(B_i^{\text{GBFS}}(s+1) - B_i^{\text{GBFS}}(s)\Big) - \Big(\text{returns}_i^{\text{CSV}}(s) - \text{rents}_i^{\text{CSV}}(s)\Big),
+\end{aligned}
+\end{equation}
+a następnie wstrzyknięto ją do silnika DES. Wyniki z Tabeli~\ref{tab:val_stage2} i Rys.~\ref{fig:val_week4}D dowodzą niemal idealnej zgodności fizyki sieci z rzeczywistymi migawkami GBFS (błąd zapełnienia Midtown $\text{MAE} = 0{,}12\text{ pp}$, $r = 0{,}9999$; błąd czasu pustych stacji względem GBFS jedynie $+1{,}1\%$).
+
+\begin{table}[!htbp]
+\centering
+\caption{Walidacja krzywych zapełnienia stref i niedostępności względem migawek GBFS (Etap 2 walidacji).}
+\label{tab:val_stage2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+\textbf{Metryka walidacyjna (Etap 2 -- porównanie z GBFS)} & \textbf{Bez relokacji (A)} & \textbf{Z relokacją empiryczną} & \textbf{Poprawa dokładności} \\
+\midrule
+Zapełnienie Midtown ($\ge 40{,}750^\circ\text{N}$) -- MAE / RMSE & $4{,}21\text{ pp}$ / $4{,}86\text{ pp}$ & \textbf{0,12 pp / 0,18 pp} & $-97{,}1\%$ błędu MAE \\
+\myrowcolour
+Zapełnienie Midtown -- korelacja Pearsona $r$ & $0{,}9905$ & \textbf{0,9999} & $+0{,}0094$ \\
+Zapełnienie stref mieszkalnych ($40{,}715\text{--}40{,}740^\circ\text{N}$) -- MAE / RMSE & $1{,}56\text{ pp}$ / $2{,}07\text{ pp}$ & \textbf{0,09 pp / 0,13 pp} & $-94{,}2\%$ błędu MAE \\
+\myrowcolour
+Zapełnienie stref mieszkalnych -- korelacja Pearsona $r$ & $0{,}8596$ & \textbf{0,9994} & $+0{,}1398$ \\
+Odsetek stacji niedostępnych w czasie -- MAE / $r$ & $11{,}71\text{ pp}$ ($0{,}5407$) & \textbf{1,82 pp (0,9609)} & $-84{,}5\%$ błędu MAE \\
+\myrowcolour
+Czas pustych stacji [\texttt{GBFS}: $44\,685\text{ stacjo-min}$] & $87\,381{,}9$ & \textbf{45\,171,5} & Błąd tylko $+1{,}1\%$ wzgl. GBFS \\
+Łączna liczba odrzuconych operacji (\texttt{fail\_total}) & $26\,907$ & \textbf{15\,829} & Redukcja o $-41{,}2\%$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig4_week4_validation}
+    \caption{Dwuetapowa walidacja modelu na Tygodniu 4 (Hipoteza H0): (A) profil godzinowy wypożyczeń, (B) profil zwrotów i dzień deszczowy, (C) dystrybuanty ECDF czasu przejazdu, (D) krzywe zapełnienia stref po wstrzyknięciu ukrytej relokacji z GBFS.}
+    \label{fig:val_week4}
+\end{figure}
+
+\section{Porównanie strategii operacyjnych S1, S2 i S3 ($N = 4$)}
+
+Podstawowy blok eksperymentalny porównuje trzy scenariusze w pogodny dzień roboczy (\texttt{weekday}, \texttt{dry}, średni popyt $101\,973{,}4 \pm 112{,}9$ prób/dobę): \textbf{S1} (Scenariusz A, $N = 0$), \textbf{S2} (Scenariusz B, $N = 4$, progi $10\%/90\%$, $K = 25$) oraz \textbf{S3} (Scenariusz C, $N = 4$, $H = 60\text{ min}$, progi $10\%/90\%$, $K = 25$). Zbiorcze wyniki przedstawia Tabela~\ref{tab:kpi_abc} oraz Rys.~\ref{fig:hourly_unserved} i~\ref{fig:kpi_summary}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Porównanie kluczowych wskaźników KPI dla Scenariuszy A ($N=0$), B ($N=4$) i C ($N=4$, $H=60\text{ min}$) -- średnie z 30 replikacji CRN $\pm$ 95\% CI.}
+\label{tab:kpi_abc}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Wskaźnik KPI} & \textbf{S1: A ($N=0$)} & \textbf{S2: B ($N=4$)} & \textbf{S3: C ($N=4$)} & \textbf{B vs A} & \textbf{C vs A} & \textbf{C vs B} \\
+\midrule
+Zrealizowane wypożyczenia (\texttt{rentals\_ok}) & $92\,096{,}1 \pm 122{,}0$ & $95\,106{,}8 \pm 125{,}7$ & \textbf{$95\,775{,}0 \pm 129{,}5$} & $+3\,010{,}7$ & $+3\,678{,}8$ & $+668{,}2$ \\
+\myrowcolour
+Poziom obsługi (\texttt{service\_rate\_pct}) [\%] & $90{,}31 \pm 0{,}07$ & $93{,}27 \pm 0{,}07$ & \textbf{$93{,}92 \pm 0{,}08$} & $+2{,}95\text{ pp}$ & $+3{,}61\text{ pp}$ & \textbf{$+0{,}66\text{ pp}$} \\
+Utracone wypożyczenia (\texttt{fail\_rent}) & $14\,056{,}7 \pm 96{,}1$ & $10\,158{,}1 \pm 98{,}8$ & \textbf{$9\,091{,}5 \pm 112{,}1$} & $-27{,}7\%$ & $-35{,}3\%$ & \textbf{$-10{,}5\%$} \\
+\myrowcolour
+Odsetek odrz. wypoż. (\texttt{fail\_rent\_pct}) [\%] & $13{,}78 \pm 0{,}09$ & $9{,}96 \pm 0{,}10$ & \textbf{$8{,}92 \pm 0{,}11$} & $-3{,}82\text{ pp}$ & $-4{,}87\text{ pp}$ & $-1{,}05\text{ pp}$ \\
+Nieudane zwroty (\texttt{fail\_return}) & $9\,899{,}3 \pm 146{,}4$ & $7\,942{,}8 \pm 118{,}2$ & \textbf{$7\,667{,}8 \pm 121{,}2$} & $-19{,}8\%$ & $-22{,}5\%$ & $-3{,}5\%$ \\
+\myrowcolour
+Łączne odrzucenia (\texttt{fail\_total}) & $23\,956{,}0 \pm 139{,}7$ & $18\,100{,}9 \pm 120{,}0$ & \textbf{$16\,759{,}3 \pm 158{,}3$} & $-24{,}4\%$ & \textbf{$-30{,}0\%$} & \textbf{$-7{,}4\%$} \\
+Przekierowania piesze (\texttt{walk\_redirect}) & $5\,610{,}2 \pm 47{,}0$ & $4\,077{,}7 \pm 43{,}9$ & \textbf{$3\,650{,}1 \pm 50{,}4$} & $-27{,}3\%$ & $-34{,}9\%$ & $-10{,}5\%$ \\
+\myrowcolour
+Czas pustych stacji [\text{stacjo-min}] & $42\,852 \pm 349$ & $34\,105 \pm 407$ & \textbf{$33\,562 \pm 386$} & $-20{,}4\%$ & $-21{,}7\%$ & $-1{,}6\%$ \\
+Czas pełnych stacji [\text{stacjo-min}] & $39\,303 \pm 477$ & $33\,430 \pm 391$ & \textbf{$31\,631 \pm 419$} & $-14{,}9\%$ & $-19{,}5\%$ & $-5{,}4\%$ \\
+\myrowcolour
+Łączna niedostępność [\text{stacjo-min}] & $82\,155 \pm 544$ & $67\,536 \pm 517$ & \textbf{$65\,193 \pm 573$} & $-17{,}8\%$ & \textbf{$-20{,}6\%$} & \textbf{$-3{,}5\%$} \\
+Dystans floty (\texttt{van\_km}) [km/dobę] & $0{,}0$ & $526{,}0 \pm 3{,}5$ & \textbf{$491{,}7 \pm 3{,}1$} & --- & --- & \textbf{$-6{,}5\%$} \\
+\myrowcolour
+Przewiezione rowery (\texttt{bikes\_moved}) & $0$ & $7\,851 \pm 69$ & \textbf{$8\,494 \pm 53$} & --- & --- & $+8{,}2\%$ \\
+Uratowane operacje (\texttt{saved\_total} vs A) & $0$ & $5\,855{,}1 \pm 107{,}2$ & \textbf{$7\,196{,}8 \pm 108{,}8$} & --- & --- & \textbf{$+22{,}9\%$} \\
+\myrowcolour
+Efektywność (\texttt{saved\_total\_per\_km}) [os./km] & --- & $11{,}14 \pm 0{,}25$ & \textbf{$14{,}64 \pm 0{,}25$} & --- & --- & \textbf{$+31{,}5\%$} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_hourly_unserved}
+    \caption{Dobowy profil odsetka odrzuconych wypożyczeń (\texttt{fail\_rent\_pct}) dla Scenariuszy A ($N=0$), B ($N=4$) i C ($N=4$, $H=60\text{ min}$) -- średnia z 30 replikacji CRN z 95\% wstęgą ufności.}
+    \label{fig:hourly_unserved}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_kpi_summary}
+    \caption{Zestawienie czterech głównych wskaźników KPI dla Scenariuszy A ($N=0$), B ($N=4$) i C ($N=4$) wraz z 95\% przedziałami ufności.}
+    \label{fig:kpi_summary}
+\end{figure}
+
+\section{Skalowanie floty $N \in \{1, 2, 4, 6, 8\}$ i krzywa Pareto (H4, H5)}
+
+W drugim bloku eksperymentalnym zbadano wpływ liczebności floty $N \in \{1, 2, 4, 6, 8\}$ na jakość obsługi i efektywność kilometra w obu strategiach aktywnych (Tabela~\ref{tab:fleet_scaling}, Rys.~\ref{fig:fleet_pareto} i~\ref{fig:cost_eff}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Skalowanie wskaźników KPI w funkcji wielkości floty $N \in \{1, 2, 4, 6, 8\}$ dla Scenariusza B i C (\texttt{weekday}, \texttt{dry}, 30 replikacji CRN $\pm$ 95\% CI).}
+\label{tab:fleet_scaling}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}c c c c c c c c c@{}}
+\toprule
+\textbf{Strat.} & \textbf{$N$} & \textbf{LoS [\%]} & \textbf{\texttt{fail\_rent}} & \textbf{\texttt{fail\_return}} & \textbf{Niedost. [min]} & \textbf{\texttt{van\_km}} & \textbf{\texttt{saved\_total}} & \textbf{os./km} \\
+\midrule
+A & 0 & $90{,}31 \pm 0{,}07$ & $14\,056{,}7 \pm 96{,}1$ & $9\,899{,}3 \pm 146{,}4$ & $82\,155 \pm 544$ & $0{,}0$ & $0$ & --- \\
+\midrule
+\myrowcolour
+B & 1 & $91{,}26 \pm 0{,}07$ & $12\,814{,}3 \pm 97{,}5$ & $9\,483{,}4 \pm 132{,}3$ & $78\,957 \pm 556$ & $122{,}3 \pm 1{,}5$ & $1\,658 \pm 63$ & $13{,}58 \pm 0{,}56$ \\
+B & 2 & $92{,}02 \pm 0{,}07$ & $11\,856{,}0 \pm 96{,}3$ & $8\,999{,}1 \pm 133{,}1$ & $75\,249 \pm 481$ & $257{,}4 \pm 1{,}9$ & $3\,101 \pm 76$ & $12{,}05 \pm 0{,}30$ \\
+\myrowcolour
+B & 4 & $93{,}27 \pm 0{,}07$ & $10\,158{,}1 \pm 98{,}8$ & $7\,942{,}8 \pm 118{,}2$ & $67\,536 \pm 517$ & $526{,}0 \pm 3{,}5$ & $5\,855 \pm 107$ & $11{,}14 \pm 0{,}25$ \\
+B & 6 & $94{,}05 \pm 0{,}06$ & $9\,063{,}1 \pm 98{,}5$ & $7\,053{,}8 \pm 127{,}4$ & $60\,931 \pm 566$ & $805{,}6 \pm 3{,}5$ & $7\,839 \pm 109$ & $9{,}73 \pm 0{,}14$ \\
+\myrowcolour
+B & 8 & $94{,}60 \pm 0{,}06$ & $8\,262{,}3 \pm 87{,}9$ & $6\,189{,}8 \pm 126{,}7$ & $54\,877 \pm 562$ & $1\,109{,}4 \pm 5{,}0$ & $9\,504 \pm 140$ & $8{,}57 \pm 0{,}14$ \\
+\midrule
+C & 1 & $91{,}43 \pm 0{,}08$ & $12\,532{,}6 \pm 107{,}8$ & $9\,437{,}9 \pm 129{,}5$ & $78\,491 \pm 552$ & $104{,}7 \pm 1{,}0$ & $1\,986 \pm 57$ & \textbf{$18{,}97 \pm 0{,}57$} \\
+\myrowcolour
+C & 2 & $92{,}39 \pm 0{,}07$ & $11\,217{,}0 \pm 104{,}9$ & $8\,904{,}9 \pm 126{,}2$ & $74\,393 \pm 546$ & $225{,}5 \pm 1{,}7$ & $3\,834 \pm 78$ & $17{,}02 \pm 0{,}40$ \\
+C & 4 & \textbf{$93{,}92 \pm 0{,}08$} & \textbf{$9\,091{,}5 \pm 112{,}1$} & \textbf{$7\,667{,}8 \pm 121{,}2$} & \textbf{$65\,193 \pm 573$} & \textbf{$491{,}7 \pm 3{,}1$} & \textbf{$7\,197 \pm 109$} & \textbf{$14{,}64 \pm 0{,}25$} \\
+\myrowcolour
+C & 6 & \textbf{$94{,}94 \pm 0{,}07$} & $7\,634{,}6 \pm 104{,}1$ & $6\,375{,}4 \pm 113{,}7$ & $56\,498 \pm 505$ & $762{,}9 \pm 4{,}1$ & $9\,946 \pm 102$ & $13{,}04 \pm 0{,}17$ \\
+C & 8 & \textbf{$95{,}69 \pm 0{,}07$} & $6\,539{,}2 \pm 102{,}1$ & $5\,334{,}6 \pm 107{,}3$ & $48\,769 \pm 461$ & $1\,053{,}2 \pm 4{,}4$ & $12\,082 \pm 129$ & $11{,}47 \pm 0{,}14$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/fig_fleet_pareto}
+    \caption{Krzywa nasycenia floty (Pareto): poziom obsługi (\texttt{service\_rate\_pct}) w funkcji liczby furgonetek $N \in \{1, 2, 4, 6, 8\}$ dla Scenariuszy B i C na tle poziomu bazowego A ($90{,}31\%$).}
+    \label{fig:fleet_pareto}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/fig_cost_efficiency}
+    \caption{Efektywność kosztowa relokacji (\texttt{saved\_total\_per\_km} [os./km]) w funkcji wielkości floty $N$ dla Scenariuszy B i C z 95\% przedziałami ufności.}
+    \label{fig:cost_eff}
+\end{figure}
+
+\section{Wpływ pogody S4) i profilu weekendowego (S5)}
+
+Tabela~\ref{tab:weather_weekend} oraz Rys.~\ref{fig:weather_weekend} prezentują wyniki dla dnia roboczego z opadem deszczu (\textbf{S4}, popyt spada o $-45{,}0\%$ do $56\,053{,}6 \pm 102{,}5$ prób/dobę) oraz bezdeszczowego weekendu (\textbf{S5}, popyt $74\,035{,}3 \pm 93{,}0$ prób/dobę, $-27{,}4\%$ vs dzień roboczy). W dzień deszczowy połowa floty predykcyjnej ($C, N=2$) osiąga poziom obsługi $96{,}47\% \pm 0{,}06\%$ (odsetek utraconych wypożyczeń $5{,}50\%$ wobec $8{,}92\%$ dla $C, N=4$ w dzień suchy) przy zaledwie $243{,}3\text{ km/dobę}$. W weekend przy braku porannego szczytu komunikacyjnego $C(N=4)$ osiąga $97{,}32\% \pm 0{,}05\%$.
+
+\begin{table}[!htbp]
+\centering
+\caption{Porównanie wskaźników KPI w warunkach deszczowych (S4) i weekendowych (S5) -- 30 replikacji CRN $\pm$ 95\% CI.}
+\label{tab:weather_weekend}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Warunki (Scenariusz)} & \textbf{Strat., $N$} & \textbf{Popyt} & \textbf{LoS [\%]} & \textbf{\texttt{fail\_rent\_pct} [\%]} & \textbf{\texttt{fail\_total}} & \textbf{\texttt{van\_km}} \\
+\midrule
+Dzień rob., deszcz (S4) & A, $N=0$ & $56\,054 \pm 103$ & $93{,}51 \pm 0{,}06$ & $9{,}80 \pm 0{,}10$ & $7\,701 \pm 91$ & $0{,}0$ \\
+\myrowcolour
+Dzień rob., deszcz (S4) & B, $N=2$ & $56\,054 \pm 103$ & $95{,}87 \pm 0{,}05$ & $6{,}45 \pm 0{,}08$ & $5\,114 \pm 89$ & $270{,}4 \pm 2{,}7$ \\
+Dzień rob., deszcz (S4) & C, $N=2$ & $56\,054 \pm 103$ & \textbf{$96{,}47 \pm 0{,}06$} & \textbf{$5{,}50 \pm 0{,}09$} & $4\,549 \pm 73$ & \textbf{$243{,}3 \pm 1{,}9$} \\
+\myrowcolour
+Dzień rob., deszcz (S4) & B, $N=4$ & $56\,054 \pm 103$ & $97{,}04 \pm 0{,}06$ & $4{,}70 \pm 0{,}10$ & $3\,610 \pm 77$ & $562{,}3 \pm 4{,}0$ \\
+Dzień rob., deszcz (S4) & C, $N=4$ & $56\,054 \pm 103$ & \textbf{$97{,}89 \pm 0{,}05$} & \textbf{$3{,}34 \pm 0{,}08$} & $2\,729 \pm 56$ & $529{,}9 \pm 2{,}2$ \\
+\midrule
+\myrowcolour
+Weekend, sucho (S5) & A, $N=0$ & $74\,035 \pm 93$ & $93{,}64 \pm 0{,}06$ & $9{,}50 \pm 0{,}09$ & $8\,096 \pm 97$ & $0{,}0$ \\
+Weekend, sucho (S5) & B, $N=2$ & $74\,035 \pm 93$ & $95{,}56 \pm 0{,}07$ & $6{,}91 \pm 0{,}10$ & $5\,556 \pm 85$ & $335{,}6 \pm 3{,}8$ \\
+\myrowcolour
+Weekend, sucho (S5) & C, $N=2$ & $74\,035 \pm 93$ & $96{,}05 \pm 0{,}07$ & $6{,}19 \pm 0{,}10$ & $5\,116 \pm 89$ & $310{,}2 \pm 2{,}5$ \\
+Weekend, sucho (S5) & B, $N=4$ & $74\,035 \pm 93$ & $96{,}60 \pm 0{,}06$ & $5{,}39 \pm 0{,}10$ & $4\,160 \pm 76$ & $711{,}7 \pm 4{,}7$ \\
+\myrowcolour
+Weekend, sucho (S5) & C, $N=4$ & $74\,035 \pm 93$ & \textbf{$97{,}32 \pm 0{,}05$} & \textbf{$4{,}27 \pm 0{,}08$} & $3\,380 \pm 61$ & $664{,}1 \pm 4{,}1$ \\
+\midrule
+Weekend, deszcz & A, $N=0$ & $40\,652 \pm 88$ & $95{,}11 \pm 0{,}08$ & $7{,}54 \pm 0{,}11$ & $3\,383 \pm 46$ & $0{,}0$ \\
+\myrowcolour
+Weekend, deszcz & C, $N=2$ & $40\,652 \pm 88$ & \textbf{$97{,}98 \pm 0{,}07$} & \textbf{$3{,}26 \pm 0{,}10$} & $1\,393 \pm 38$ & $338{,}7 \pm 2{,}5$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_weather_and_weekend}
+    \caption{Porównanie wpływu opadów deszczu (S4) oraz profilu weekendowego (S5) na poziom obsługi i liczbę odrzuceń.}
+    \label{fig:weather_weekend}
+\end{figure}
+
+\section{Analiza wrażliwości hiperparametrów sterowania}
+
+Dla floty referencyjnej $N = 4$ (dzień roboczy, sucho) zbadano wrażliwość strategii B i C na ładowność furgonetki $K \in \{15, 25, 35\}$, horyzont predykcji $H \in \{30, 60, 120\}\text{ min}$ oraz progi alarmowe $10\%/90\%$ vs $20\%/80\%$ (Tabela~\ref{tab:sensitivity}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Analiza wrażliwości hiperparametrów sterowania ($N = 4$, dzień roboczy, pogoda sucha, 30 replikacji CRN $\pm$ 95\% CI).}
+\label{tab:sensitivity}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Konfiguracja (Strat., $K$, progi, $H$)} & \textbf{LoS [\%]} & \textbf{\texttt{fail\_rent}} & \textbf{\texttt{fail\_total}} & \textbf{Niedost. [min]} & \textbf{\texttt{van\_km}} & \textbf{os./km} \\
+\midrule
+B ($K=15$, $10\%/90\%$) & $92{,}69 \pm 0{,}07$ & $10\,942 \pm 102$ & $19\,116 \pm 151$ & $70\,166 \pm 555$ & $578{,}6 \pm 2{,}4$ & $8{,}37 \pm 0{,}15$ \\
+\myrowcolour
+B ($K=25$, $10\%/90\%$) -- \textbf{baza B} & $93{,}27 \pm 0{,}07$ & $10\,158 \pm 99$ & $18\,101 \pm 120$ & $67\,536 \pm 517$ & $526{,}0 \pm 3{,}5$ & $11{,}14 \pm 0{,}25$ \\
+B ($K=35$, $10\%/90\%$) & $93{,}45 \pm 0{,}08$ & $9\,914 \pm 102$ & $17\,974 \pm 126$ & $67\,316 \pm 466$ & $494{,}3 \pm 3{,}4$ & $12{,}11 \pm 0{,}28$ \\
+\myrowcolour
+B ($K=25$, $20\%/80\%$) & $93{,}38 \pm 0{,}07$ & $9\,966 \pm 111$ & $18\,111 \pm 150$ & $68\,369 \pm 625$ & $504{,}4 \pm 3{,}4$ & $11{,}59 \pm 0{,}24$ \\
+\midrule
+C ($K=15$, $10\%/90\%$, $H=60$) & $93{,}13 \pm 0{,}07$ & $10\,191 \pm 96$ & $18\,130 \pm 125$ & $68\,253 \pm 534$ & $535{,}9 \pm 2{,}9$ & $10{,}88 \pm 0{,}20$ \\
+\myrowcolour
+C ($K=25$, $10\%/90\%$, $H=30$) & $93{,}71 \pm 0{,}06$ & $9\,393 \pm 90$ & $17\,162 \pm 128$ & $65\,196 \pm 477$ & $488{,}4 \pm 2{,}4$ & $13{,}91 \pm 0{,}20$ \\
+C ($K=25$, $10\%/90\%$, $H=60$) -- \textbf{baza C} & \textbf{$93{,}92 \pm 0{,}08$} & $9\,092 \pm 112$ & $16\,759 \pm 158$ & $65\,193 \pm 573$ & $491{,}7 \pm 3{,}1$ & $14{,}64 \pm 0{,}25$ \\
+\myrowcolour
+C ($K=25$, $10\%/90\%$, $H=120$) & $93{,}98 \pm 0{,}07$ & $9\,001 \pm 105$ & $16\,665 \pm 150$ & $65\,466 \pm 528$ & $500{,}7 \pm 2{,}6$ & $14{,}57 \pm 0{,}27$ \\
+C ($K=25$, $20\%/80\%$, $H=60$) & $93{,}92 \pm 0{,}07$ & $9\,089 \pm 106$ & $16\,816 \pm 148$ & $65\,193 \pm 494$ & $482{,}6 \pm 2{,}7$ & $14{,}80 \pm 0{,}22$ \\
+\myrowcolour
+C ($K=35$, $10\%/90\%$, $H=60$) & \textbf{$94{,}20 \pm 0{,}09$} & \textbf{$8\,719 \pm 131$} & \textbf{$16\,415 \pm 173$} & \textbf{$64\,476 \pm 549$} & \textbf{$461{,}4 \pm 3{,}2$} & \textbf{$16{,}36 \pm 0{,}38$} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Scenariusz infrastrukturalny (S6): rozbudowa doków i 15 stacji satelitarnych}
+
+Diagnostyka przebiegu bazowego S1 pozwoliła wyłonić 15 najbardziej przeciążonych stacji (\texttt{hotspots\_top15.csv}), spośród których \textbf{11 stanowią ogniska deficytu} (największe: \texttt{Hudson St \& W 13 St} -- $1\,231$ odrzuceń/dobę, \texttt{W 12 St \& Hudson St} -- $889$, \texttt{Broadway \& W 41 St} -- $857$, \texttt{W 16 St \& High Line} -- $795$, \texttt{E 51 St \& 2 Ave} -- $787$, \texttt{E 20 St \& FDR Dr} -- $728$), a \textbf{4 ogniska przepełnienia} (Tribeca, \texttt{E 47 St \& Park Ave}, \texttt{9 Ave \& W 33 St}).
+
+W Tabeli~\ref{tab:s6_infra} oraz na Rys.~\ref{fig:s6_new} i~\ref{fig:s1_s6_overview} porównano inwestycje infrastrukturalne (CAPEX) z działaniem floty predykcyjnej (OPEX) oraz rozwiązaniami hybrydowymi.
+
+\begin{table}[!htbp]
+\centering
+\caption{Porównanie wariantów infrastrukturalnych S6 względem scenariuszy S1 i S3 (30 replikacji CRN).}
+\label{tab:s6_infra}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Wariant} & \textbf{LoS [\%]} & \textbf{\texttt{fail\_rent}} & \textbf{\texttt{fail\_total}} & \textbf{Uratowani vs S1} & \textbf{Niedost. [min]} & \textbf{\texttt{van\_km}} \\
+\midrule
+S1: Bazowy (0 vanów) & $90{,}31 \pm 0{,}07$ & $14\,057 \pm 96$ & $23\,956 \pm 140$ & --- & $82\,155 \pm 544$ & $0{,}0$ \\
+\myrowcolour
+S6a: Rozbudowa doków (+375, 0 vanów) & $90{,}61 \pm 0{,}07$ & $13\,643 \pm 98$ & $23\,548 \pm 145$ & $+408$ ($-1{,}7\%$) & $80\,989 \pm 535$ & $0{,}0$ \\
+S6b: +15 nowych stacji (0 vanów) & $90{,}93 \pm 0{,}08$ & $13\,228 \pm 110$ & $22\,242 \pm 207$ & $+1\,714$ ($-7{,}2\%$) & $83\,512 \pm 683$ & $0{,}0$ \\
+\myrowcolour
+S3: Predykcyjny (4 vany C, baza) & $93{,}92 \pm 0{,}08$ & $9\,092 \pm 112$ & $16\,759 \pm 158$ & $+7\,197$ ($-30{,}0\%$) & $65\,193 \pm 573$ & $491{,}7$ \\
+S6c: Hybryda (+15 stacji + 2 vany C) & $92{,}87 \pm 0{,}08$ & $10\,544 \pm 110$ & $18\,255 \pm 187$ & $+5\,701$ ($-23{,}8\%$) & $73\,486 \pm 627$ & \textbf{$226{,}7$} \\
+\myrowcolour
+S6d: Maksimum (+15 stacji + 4 vany C) & \textbf{$94{,}28 \pm 0{,}07$} & \textbf{$8\,547 \pm 100$} & \textbf{$15\,007 \pm 168$} & \textbf{$+8\,949$ ($-37{,}4\%$)} & \textbf{$63\,441 \pm 566$} & \textbf{$476{,}8$} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_s6_new_stations}
+    \caption{Scenariusz S6: (A) lokalizacja TOP-15 ognisk przeciążeń i 15 stacji satelitarnych, (B) porównanie poziomu obsługi i odrzuceń w wariantach S1, S6a--S6d oraz S3.}
+    \label{fig:s6_new}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_scenarios_overview_s1_s6}
+    \caption{Zbiorcze porównanie wszystkich sześciu scenariuszy operacyjnych i infrastrukturalnych (S1--S6).}
+    \label{fig:s1_s6_overview}
+\end{figure}
+
+\section{Weryfikacja statystyczna hipotez badawczych H0--H6}
+
+Tabela~\ref{tab:hypotheses_final} zestawia końcowe rozstrzygnięcia wszystkich hipotez badawczych w oparciu o sparowane testy $t$-Studenta oraz nieparametryczne testy znakowanych rang Wilcoxona (po weryfikacji normalności różnic testem Shapiro--Wilka, $\alpha = 0{,}05$).
+
+\begin{table}[!htbp]
+\centering
+\caption{Podsumowanie weryfikacji statystycznej hipotez badawczych H0--H6 ($M = 30$ replikacji CRN, $\alpha = 0{,}05$).}
+\label{tab:hypotheses_final}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}c l c c c c c@{}}
+\toprule
+\textbf{Kod} & \textbf{Metryka} & \textbf{Wynik A} & \textbf{Wynik B} & \textbf{Wynik C} & \textbf{$p$-value (Cohen's $d$)} & \textbf{Status} \\
+\midrule
+\textbf{H0} & Walidacja Tyg. 4 & Empiria: $88\,402$/d & Etap 1: $r=0{,}9971$, MAPE $11{,}44\%$ & Etap 2: $r=0{,}9999$, MAE $0{,}12\text{ pp}$ & $p_{\text{KS}}=0{,}2919 > 0{,}05$ & \textbf{Potwierdzona} \\
+\myrowcolour
+\textbf{H1} & \texttt{fail\_rent} [os./d] & $14\,056{,}7 \pm 96{,}1$ & $10\,158{,}1 \pm 98{,}8$ & $9\,091{,}5 \pm 112{,}1$ & $<0{,}0001$ ($d=-23{,}30$) & \textbf{Potwierdzona} \\
+\textbf{H2} & \texttt{fail\_rent} [os./d] & $14\,056{,}7 \pm 96{,}1$ & $10\,158{,}1 \pm 98{,}8$ & \textbf{$9\,091{,}5 \pm 112{,}1$} & $<0{,}0001$ ($d=-4{,}84$) & \textbf{Potwierdzona} \\
+\myrowcolour
+\textbf{H2b} & Niedost. [stacjo-min] & $82\,155 \pm 544$ & $67\,536 \pm 517$ & \textbf{$65\,193 \pm 573$} & $<0{,}0001$ ($d=-2{,}33$) & \textbf{Potwierdzona} \\
+\textbf{H3} & \texttt{saved\_total\_per\_km} & --- & $11{,}14 \pm 0{,}25$ & \textbf{$14{,}64 \pm 0{,}25$} & $<0{,}0001$ ($d=+5{,}08$) & \textbf{Potwierdzona} \\
+\myrowcolour
+\textbf{H4} & $\Delta\text{LoS}/\Delta N$ [pp/van] & $90{,}31 \pm 0{,}07\%$ & $+0{,}76$ vs $+0{,}28$ & \textbf{$+0{,}96$ vs $+0{,}37$} & $<0{,}0001$ ($d=+4{,}98$) & \textbf{Potwierdzona} \\
+\textbf{H5} & LoS: $C(4)$ vs $B(6)$ & $90{,}31 \pm 0{,}07\%$ & $94{,}05 \pm 0{,}06\%$ ($806\text{ km}$) & $93{,}92 \pm 0{,}08\%$ ($492\text{ km}$) & $1{,}0000$ ($d=-1{,}02$) & \textbf{Odrzucona} \\
+\myrowcolour
+\textbf{H6} & \texttt{fail\_rent\_pct} (rain) & Popyt $-45{,}0\%$ & B(2,r): $6{,}45\%$ vs B(4,d): $9{,}96\%$ & C(2,r): \textbf{$5{,}50\%$} vs C(4,d): $8{,}92\%$ & $<0{,}0001$ ($d=-8{,}50$) & \textbf{Potwierdzona} \\
+\bottomrule
+\end{tabular}}
+\end{table}

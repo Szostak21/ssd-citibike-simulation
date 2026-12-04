@@ -1,0 +1,42 @@
+\chapter{DYSKUSJA WYNIKÓW}\label{ch:questions}
+
+Uzyskane rezultaty symulacyjne dostarczają głębokiego wglądu w fizykę sieci Citi Bike oraz ujawniają szereg nieoczywistych zależności pomiędzy strategią dyspozytorską, liczebnością floty, czynnikami atmosferycznymi a rozbudową infrastruktury stacjonarnej.
+
+\section{Mechanizm przewagi strategii predykcyjnej (H1, H2, H2b, H3)}
+
+Wprowadzenie dziennej relokacji furgonetek w Scenariuszu B ($N = 4$) istotnie poprawia jakość obsługi względem scenariusza bazowego A (wzrost LoS z $90{,}31\%$ do $93{,}27\%$, redukcja \texttt{fail\_rent} o $-27{,}7\%$), co potwierdza hipotezę \textbf{H1}. Jednak strategia progowa cierpi na strukturalne opóźnienie reakcji: w godzinach szczytu komunikacyjnego prędkość przejazdu przez Manhattan spada do $11\text{ km/h}$, przez co czas dotarcia i obsługi stacji wynosi łącznie $20\text{--}35\text{ min}$. W konsekwencji furgonetka wysłana dopiero po przekroczeniu progu $10\%$ lub $90\%$ dociera na miejsce zbyt późno.
+
+Strategia predykcyjna C ($H = 60\text{ min}$) eliminuje tę słabość poprzez wyprzedzające całkowanie strumieni NHPP oraz adaptacyjny poziom zapasu bezpiecznego \texttt{target\_keep}. Przy tej samej flocie $N = 4$ strategia C przewyższa strategię B we wszystkich kluczowych wymiarach (\textbf{H2}, \textbf{H2b}, \textbf{H3}):
+\begin{itemize}
+    \item zmniejsza liczbę utraconych wypożyczeń o dodatkowe \textbf{$-10{,}5\%$} (z $10\,158$ do $9\,092$/dobę) i łączne odrzucenia o \textbf{$-7{,}4\%$} ($7\,197$ uratowanych operacji/dobę vs $5\,855$ w B);
+    \item skraca łączny czas niedostępności stacji o \textbf{$-3{,}5\%$} (o $2\,343\text{ stacjo-min}$ mniej niż B i o $16\,962\text{ stacjo-min}$ mniej niż A);
+    \item redukuje dzienny przebieg floty o \textbf{$-6{,}5\%$} ($491{,}7\text{ km}$ vs $526{,}0\text{ km}$), jednocześnie przewożąc o $+8{,}2\%$ więcej rowerów ($8\,494$ vs $7\,851$). Wynika to z łącznej optymalizacji macierzowej par dawca--biorca (\texttt{pair\_score}), która ogranicza puste przebiegi przez całe miasto. W rezultacie efektywność kilometra rośnie o \textbf{$+31{,}5\%$} (z $11{,}14$ do $14{,}64\text{ os./km}$).
+\end{itemize}
+
+\section{Skalowanie floty i rzetelna interpretacja odrzucenia hipotezy H5}
+
+Analiza krzywej Pareto (Rys.~\ref{fig:fleet_pareto}) jednoznacznie potwierdza prawo malejących przychodów krańcowych (\textbf{H4}): w Scenariuszu C przejście z $N = 1$ do $N = 2$ podnosi poziom obsługi o $+0{,}96\text{ pp/van}$, podczas gdy rozbudowa z $N = 6$ do $N = 8$ daje już tylko $+0{,}37\text{ pp/van}$ ($p < 0{,}0001$). Jednocześnie spada krańcowa użyteczność kilometra (z $18{,}97\text{ os./km}$ przy $N = 1$ do $11{,}47\text{ os./km}$ przy $N = 8$).
+
+Szczególnie wartościowa poznawczo jest \textbf{rzetelna weryfikacja hipotezy H5}, która w ścisłym sformułowaniu $C(N=4) > B(N=6)$ dla wskaźnika \texttt{service\_rate\_pct} została \textbf{odrzucona} ($p = 1{,}0000$). W pełnym silniku DES $4$ furgonetki predykcyjne osiągają $93{,}92\% \pm 0{,}08\%$ wobec $94{,}05\% \pm 0{,}06\%$ dla $6$ furgonetek reaktywnych. Różnica wynosi zaledwie \textbf{$-0{,}13\text{ pp}$}, jednak jest okupiona przez strategię B koniecznością utrzymywania o $50\%$ większej floty oraz wykonywaniem o \textbf{$+314{,}0\text{ km/dobę}$ ($+63{,}9\%$)} dłuższego przebiegu ($805{,}6\text{ km}$ vs $491{,}7\text{ km}$). Co więcej, w wyższej skali floty substytucja zachodzi już w sposób ścisły: \textbf{$C(N=6)$ ($94{,}94\%$, $762{,}9\text{ km}$) istotnie przewyższa maksymalną badaną flotę reaktywną $B(N=8)$ ($94{,}60\%$, $1\,109{,}4\text{ km}$)} o $+0{,}34\text{ pp}$ przy o $-31{,}2\%$ niższym przebiegu. Z perspektywy rachunku ekonomicznego oznacza to, że inteligencja algorytmiczna skutecznie zastępuje kapitałochłonną rozbudowę floty.
+
+\section{Porównanie z warunkami rzeczywistymi i rola wrażliwości parametrów}
+
+Zestawienie wyników symulacji z Etapem 2 walidacji GBFS (Tabela~\ref{tab:val_stage2}) potwierdza realizm modelu. W rzeczywistych danych GBFS łączny czas pustych stacji wynosi $44\,685\text{ stacjo-min}$, podczas gdy symulacja bez relokacji (A) generuje $87\,382\text{ stacjo-min}$ (z inicjalizacją GBFS) lub $42\,852\text{ stacjo-min}$ pustki i $39\,303\text{ stacjo-min}$ przepełnienia (przy idealnym nocnym resecie do $50\%$). Rzeczywisty operator Citi Bike, dysponując znacznie większą liczbą pojazdów i zespołów pieszych, utrzymuje niższy czas blokad pełnych stacji ($750\text{ stacjo-min}$ w GBFS), co potwierdza, że nasza flota $N = 4\text{--}8$ furgonetek stanowi realistyczny, silnie ograniczony zasobowo podzbiór operacyjny.
+
+Analiza wrażliwości (Tabela~\ref{tab:sensitivity}) dostarcza trzech praktycznych wniosków projektowych:
+\begin{enumerate}
+    \item \textbf{Dominujący wpływ pojemności pojazdu $K$:} Zwiększenie ładowności z $K = 15$ do $K = 35$ podnosi LoS w Scenariuszu C o $+1{,}07\text{ pp}$ (z $93{,}13\%$ do $94{,}20\%$) przy jednoczesnym spadku przebiegu z $535{,}9$ do $461{,}4\text{ km/dobę}$ i wzroście efektywności z $10{,}88$ do $16{,}36\text{ os./km}$. Większe furgonetki lepiej obsługują stacje węzłowe ($C_i \in [80, 123]$ doków).
+    \item \textbf{Stabilność horyzontu predykcji $H$:} Skrócenie horyzontu do $H = 30\text{ min}$ pogarsza LoS do $93{,}71\%$ (zbyt mały zapas czasu wobec czasu przejazdu w szczycie), natomiast wydłużenie z $60$ do $120\text{ min}$ daje marginalny przyrost ($+0{,}06\text{ pp}$) kosztem większego przebiegu ($+9\text{ km}$). Horyzont $H = 60\text{ min}$ jest zatem optimum operacyjnym.
+    \item \textbf{Odporność na progi alarmowe:} Zmiana progów z $10\%/90\%$ na $20\%/80\%$ w Scenariuszu C daje identyczny poziom obsługi ($93{,}92\%$) przy nieco niższym przebiegu ($482{,}6\text{ km}$), co świadczy o wysokiej stabilności strojenia algorytmu.
+\end{enumerate}
+
+\section{CAPEX vs OPEX: wnioski ze scenariusza S6 oraz pogody i weekendów}
+
+Porównanie inwestycji infrastrukturalnych (S6) z relokacją dynamiczną (S3) daje jednoznaczną odpowiedź na pytanie o efektywność alokacji budżetu operatora:
+\begin{itemize}
+    \item \textbf{Samo powiększanie doków (S6a, $+375$ doków)} przynosi skromną poprawę ($+0{,}30\text{ pp}$, $-1{,}7\%$ odrzuceń), ponieważ zwiększenie bufora nie usuwa jednokierunkowego odpływu rowerów.
+    \item \textbf{Budowa 15 stacji satelitarnych (S6b, $+720$ doków)} jest ponad \textbf{4-krotnie skuteczniejsza} niż rozbudowa istniejących stacji ($+1\,714$ vs $+408$ uratowanych operacji), ponieważ skraca dystans pieszego dojścia i przejmuje $35\%$ popytu w ogniskach przeciążeń (West Village, Midtown East, Stuyvesant Town). Mimo to \textbf{4 vany predykcyjne (S3) ratują nadal ponad 4-krotnie więcej klientów niż same nowe stacje} ($+7\,197$ vs $+1\,714$).
+    \item \textbf{Efekt synergii (S6d) i wariant niskoemisyjny (S6c):} Połączenie 15 stacji satelitarnych z 4 vanami C (\textbf{S6d}) podnosi LoS do najwyższego w serii bazowej poziomu \textbf{$94{,}28\%$} ($-37{,}4\%$ strat, $+8\,949$ uratowanych operacji), \textit{jednocześnie obniżając przebieg floty o $15\text{ km/dobę}$}. Z kolei wariant niskoemisyjny \textbf{S6c} ($+15$ stacji + 2 vany C) osiąga $92{,}87\%$ LoS -- niemal tyle co 4 vany reaktywne ($93{,}27\%$), ale przy redukcji przebiegu o \textbf{$-57\%$} ($226{,}7$ vs $526{,}0\text{ km/dobę}$).
+\end{itemize}
+
+Uzupełnieniem strategii jest \textbf{dynamiczne skalowanie floty w dni deszczowe (S4, H6) i weekendy (S5)}: w dni z opadem ciągłym popyt spada o $45{,}0\%$, dzięki czemu redukcja floty do $N = 2$ vanów C zapewnia $96{,}47\%$ LoS przy $243\text{ km/dobę}$, uwalniając połowę floty na serwis techniczny. Podobnie w weekendy brak porannego szczytu pozwala osiągnąć $96{,}05\%$ już przy $N = 2$ vanach (C).

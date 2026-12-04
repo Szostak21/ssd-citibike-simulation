@@ -1,0 +1,25 @@
+\chapter{CHARAKTERYSTYKA PROBLEMU}\label{intro}
+
+Systemy rowerów miejskich BSS, takie jak nowojorski \textbf{Citi Bike} \cite{CitiBikeData}, opierają się na gęstej sieci stacji dokujących monitorowanych w czasie rzeczywistym za pomocą otwartego standardu telemetrii GBFS \cite{NABSA_GBFS}. O jakości obsługi użytkowników decyduje przede wszystkim jednoczesna dostępność sprawnych rowerów na stacjach początkowych oraz wolnych doków na stacjach docelowych w godzinach szczytu komunikacyjnego.
+
+\section{Problem równoważenia stacji}
+
+W praktyce operacyjnej systemów dokujących wyróżnia się dwa komplementarne tryby zarządzania rozmieszczeniem rowerów:
+\begin{itemize}
+    \item \textbf{Relokacja statyczna (nocna):} Realizowana poza godzinami szczytu, gdy napływ użytkowników jest minimalny i stan zapełnienia stacji można traktować jako stały. W naszym modelu operacja ta odpowiada nocnemu przywróceniu stacji do poziomu docelowego $\alpha_0 = 50\%$ o północy.
+    \item \textbf{Relokacja dynamiczna (dzienna):} Prowadzona w trakcie dnia roboczego równolegle z intensywnym, zmiennym w czasie i kierunkowo asymetrycznym popytem. Operator musi na bieżąco decydować, do których stacji wysyłać furgonetki o ograniczonej pojemności $K$, uwzględniając ruch drogowy oraz czas załadunku i rozładunku.
+\end{itemize}
+
+W przypadku Dolnego Manhattanu kluczowym wyzwaniem metodologicznym przy modelowaniu popytu z archiwalnych danych przejazdowych \cite{CitiBikeData} jest zjawisko \textbf{cenzurowania popytu}: pliki CSV rejestrują wyłącznie transakcje zakończone sukcesem, pomijając klientów, którzy zastali pustą stację i odeszli bez wypożyczenia. Zignorowanie tego efektu prowadzi do zaniżenia rzeczywistego zapotrzebowania w najbardziej obciążonych węzłach sieci. W niniejszym projekcie problem rozwiązano poprzez powiązanie historycznych przejazdów z cyklicznie zbieranymi migawkami stanu stacji ze strumienia GBFS \cite{NABSA_GBFS}.
+
+\section{Podejście symulacyjne: DES i ABM}
+
+Ze względu na stochastyczny charakter przybyć użytkowników, sprzężenia zwrotne wynikające z przekierowań pieszych (po nieudanym wypożyczeniu) i rowerowych (po nieudanym zwrocie) oraz zależne od pory dnia czasy przejazdu furgonetek, problem analizowano z wykorzystaniem \textbf{symulacji zdarzeń dyskretnych} połączonej z \textbf{modelowaniem wieloagentowym}.
+
+W przyjętej metodyce zastosowano cztery kluczowe mechanizmy:
+\begin{enumerate}
+    \item \textbf{Niejednorodny Proces Poissona i przerzedzanie Lewisa--Shedlera:} Zmienny w cyklu dobowym strumień zgłoszeń użytkowników generowany jest w czasie ciągłym za pomocą algorytmu przerzedzania Lewisa i Shedlera \cite{LewisShedler_1979}, co pozwala dokładnie odwzorować 15-minutowy profil natężeń bez błędów dyskretyzacji kroku czasowego.
+    \item \textbf{Redukcja wariancji metodą Wspólnych Liczb Losowych:} Wszystkie badane strategie relokacji (A, B, C) oraz warianty infrastrukturalne (S6) oceniane są na identycznym, deterministycznie wygenerowanym strumieniu klientów dla każdego ziarna, co eliminuje wariancję zakłócającą między scenariuszami i pozwala stosować sparowane testy statystyczne.
+    \item \textbf{Dwuetapowa walidacja na niezależnym zbiorze testowym:} Poprawność modelu weryfikowana jest na wydzielonym czasowo Tygodniu 4, zarówno w zakresie wolumenów i czasów przejazdu, jak i odwzorowania rzeczywistych krzywych zapełnienia z migawek GBFS.
+    \item \textbf{Kroczący horyzont predykcyjny:} W przeciwieństwie do prostych reguł progowych reagujących dopiero po wystąpieniu alarmu (Scenariusz B), strategia predykcyjna (Scenariusz C) całkuje wyestymowane natężenia NHPP w horyzoncie $H$ i dokonuje łącznej optymalizacji par stacji dawca--biorca z wyprzedzeniem.
+\end{enumerate}

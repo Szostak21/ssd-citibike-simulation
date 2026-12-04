@@ -1,0 +1,114 @@
+\chapter{REALIZACJA PRAKTYCZNA}\label{ch:eqp_used}
+
+\section{Założenia projektowe}
+
+Na etapie projektowania architektury systemu przyjęto zbiór rygorystycznych założeń inżynierskich zapewniających poprawność obliczeniową, powtarzalność eksperymentów oraz łatwość dalszego rozwoju oprogramowania:
+\begin{enumerate}
+    \item \textbf{Formalny kontrakt danych:} Wszystkie artefakty pośrednie między modułem ETL, silnikiem symulacji, modułem analitycznym i dashboardem są weryfikowane schematami \texttt{Pydantic}. Gwarantuje to pełną spójność typów i eliminuje ciche błędy danych.
+    \item \textbf{Ścisły determinizm i metoda CRN:} Generator strumienia klientów wykorzystuje jawne ziarna \texttt{seed} w generatorze \texttt{numpy.random.default\_rng(seed)} i generuje wszystkie zdarzenia wejściowe przed uruchomieniem pętli DES. Zapewnia to 100\% reprodukowalność wyników oraz rzetelne porównywanie strategii na identycznym strumieniu popytu.
+    \item \textbf{Separacja silnika DES od strategii sterowania:} Logika dyspozytorska została odizolowana za pomocą abstrakcyjnego interfejsu \texttt{BaseStrategy} (\texttt{src/strategies/base.py}), co umożliwia bezinwazyjne podłączanie kolejnych strategii (A, B, C, \texttt{EmpiricalRelocationStrategy}) bez modyfikacji jądra symulacji.
+    \item \textbf{Zakres i ograniczenia operacyjne:} Symulacja obejmuje pełną dobę ($86\,400\text{ s}$) z dyskretyzacją zapisu co $15\text{ min}$ ($97$ klatek). Model zakłada jednorodność floty rowerów (bez rozróżnienia rowerów klasycznych i elektrycznych wymagających wymiany baterii), brak awarii doków oraz deterministyczne, zależne od pory dnia prędkości furgonetek.
+\end{enumerate}
+
+\section{Komponenty sprzętowe}
+
+Projekt realizowano z wykorzystaniem dwóch uzupełniających się środowisk sprzętowych:
+\begin{itemize}
+    \item \textbf{Prywatne laptopy członków zespołu:} Wszystkie obliczenia i prace programistyczne wykonywano lokalnie na standardowych komputerach osobistych. Posłużyły one do przetwarzania danych przejazdowych, uruchamiania eksperymentów seryjnych CRN, a także do uruchamiania dashboardu 3D i nagrania materiałów wideo z jego działania.
+    \item \textbf{GitHub Actions + \texttt{cron-job.org}:} Aby nie musieć zostawiać włączonego urządzenia przez całą dobę, do zbierania migawek GBFS co $15\text{ min}$ wykorzystano darmowe środowisko GitHub Actions wyzwalane zewnętrznym harmonogramem \texttt{cron-job.org}, które automatycznie zapisywało pobrane pliki Parquet na osobnej gałęzi repozytorium.
+\end{itemize}
+
+\section{Oprogramowanie}
+
+Cały system zaimplementowano w języku \textbf{Python ($\ge 3.11$)} z wykorzystaniem menedżera pakietów i środowisk \texttt{uv} zapewniającego deterministyczne odtworzenie zależności z pliku \texttt{uv.lock}. Zestawienie kluczowych bibliotek przedstawiono w Tabeli~\ref{tab:software_stack}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Stos technologiczny i biblioteki wykorzystane w realizacji projektu.}
+\label{tab:software_stack}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l p{0.50\textwidth}@{}}
+\toprule
+\textbf{Pakiet / Narzędzie} & \textbf{Wersja} & \textbf{Zastosowanie w projekcie} \\
+\midrule
+\texttt{polars} / \texttt{pyarrow} & $\ge 1.0$ / $\ge 15$ & Szybki potok ETL, agregacja $5\text{ mln}$ przejazdów i zapis w formacie Parquet \\
+\myrowcolour
+\texttt{numpy} / \texttt{pandas} & $\ge 1.26$ / $\ge 2.1$ & Generator NHPP (PCG64), operacje wektorowe macierzy odległości i wyników \\
+\texttt{scipy} & $\ge 1.11$ & Testy statystyczne (Shapiro--Wilk, $t$-Student, Wilcoxon, K--S) oraz 95\% CI \\
+\myrowcolour
+\texttt{pydantic} & $\ge 2.5$ & Walidacja kontraktów danych między modułami systemu \\
+\texttt{streamlit} / \texttt{pydeck} & $\ge 1.35$ / $\ge 0.9$ & Interaktywny dashboard 3D \\
+\myrowcolour
+\texttt{matplotlib} / \texttt{plotly} & $\ge 3.8$ / $\ge 5.20$ & Generowanie wykresów opisujących problem i wykresów KPI \\
+\texttt{pytest} / \texttt{ruff} & $\ge 8$ / $\ge 0.5$ & Automatyczne testy jednostkowe oraz kontrola jakości kodu \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Szczegóły implementacji}
+
+Kod źródłowy projektu jest zarządzany w systemie kontroli wersji Git i dostępny w repozytorium:
+\begin{center}
+\url{https://github.com/Szostak21/ssd-citibike-simulation}
+\end{center}
+
+\subsection{Architektura modularna repozytorium}
+
+Struktura katalogu \texttt{src/} oraz skryptów uruchomieniowych \texttt{scripts/} została podzielona na sześć wyspecjalizowanych pakietów:
+\begin{itemize}
+    \item \texttt{src/common/} (\texttt{config.py}, \texttt{contracts.py}, \texttt{geo.py}): Centralne stałe konfiguracyjne, schematy Pydantic oraz funkcje obliczania odległości Haversine i obróconej metryki manhattańskiej.
+    \item \texttt{src/pipeline/} (\texttt{download.py}, \texttt{stations.py}, \texttt{trips.py}, \texttt{demand.py}, \texttt{od.py}, \texttt{weather.py}, \texttt{gbfs\_collector.py}): Kompletny potok ETL kalibrujący parametry modelu ze źródeł surowych.
+    \item \texttt{src/engine/} (\texttt{demand\_gen.py}, \texttt{des.py}, \texttt{infrastructure.py}): Generator NHPP Lewisa--Shedlera z CRN, rdzeń kolejki priorytetowej  oraz generator wariantów infrastrukturalnych S6 (rozbudowa doków i 15 stacji satelitarnych).
+    \item \texttt{src/strategies/} (\texttt{base.py}, \texttt{reactive.py}, \texttt{predictive.py}): Implementacja agenta \texttt{VanAgent} oraz strategii \texttt{ScenarioA}, \texttt{ScenarioB} i \texttt{ScenarioC}.
+    \item \texttt{src/analytics/} (\texttt{stats.py}, \texttt{plots.py}): Agregacja wyników z 30 replikacji CRN, 95\% przedziały ufności, testy hipotez H1--H6 oraz generowanie figur wynikowych.
+    \item \texttt{src/viz/} (\texttt{eda.py}, \texttt{validation.py}, \texttt{loaders.py}): Analiza eksploracyjna EDA (Rys.~\ref{fig:eda_spatial}--\ref{fig:eda_calib}), dwuetapowa walidacja na Tygodniu 4 (Rys.~\ref{fig:val_week4}) oraz warstwa ładowania migawek dla dashboardu.
+\end{itemize}
+
+\subsection{Interaktywna wizualizacja 3D i kontrola jakości}
+
+Integralną częścią projektu jest interaktywny dashboard \path{scripts/04_dashboard_app.py} w technologii \texttt{Streamlit} + \texttt{PyDeck}. Umożliwia on wizualizację 383 stacji w postaci kolumn 3D (wysokość proporcjonalna do pojemności, kolor kodujący zapełnienie i stany alarmowe) oraz płynną animację pozycji i ładunku furgonetek w domyślnym trybie porównawczym \textbf{Split-Screen (Scenariusz A vs Scenariusz C)}. Na potrzeby prezentacji przygotowano także nagrania wideo (\path{reports/media/demo_dashboard_60s.mp4} oraz \texttt{.webm}, $1920\times 1102$, $30\text{ fps}$).
+
+Poprawność implementacji potwierdzono zestawem \textbf{29 testów jednostkowych i integracyjnych} w katalogu \texttt{tests/} (\texttt{test\_contracts.py}, \texttt{test\_pipeline.py}, \texttt{test\_engine.py}, \texttt{test\_infrastructure.py}, \texttt{test\_eda.py}, \newline\texttt{test\_validation.py}, \texttt{test\_analytics.py}), z których wszystkie kończą się statusem \texttt{PASSED}, przy zerowej liczbie ostrzeżeń lintera \texttt{ruff}.
+
+\subsection{Instrukcja uruchamiania}
+
+Odtworzenie środowiska, przygotowanie danych oraz wykonanie pełnej ścieżki eksperymentalnej sprowadza się do poniższych poleceń wykonywanych w katalogu głównym repozytorium:
+\begin{lstlisting}
+# 1. Instalacja środowiska i synchronizacja migawek GBFS
+uv sync
+uv run python scripts/sync_gbfs.py
+uv run python scripts/01_prepare_data.py
+
+# 2. Pojedyncza symulacja DES 24h (np. Scenariusz C, 4 vany, seed=1)
+uv run python scripts/02_run_simulation.py --scenario C --n-vans 4 \
+    --seed 1 --day-type weekday --weather dry --init-fill 0.5
+
+# 3. Wielordzeniowe eksperymenty CRN (30 replikacji), analiza i S6
+uv run python scripts/03_batch_experiments.py
+uv run python scripts/run_s6_infrastructure.py
+uv run python scripts/analyze_experiments.py
+
+# 4. Dashboard 3D oraz weryfikacja testów
+uv run streamlit run scripts/04_dashboard_app.py
+uv run pytest -v && uv run ruff check src scripts tests
+\end{lstlisting}
+
+\subsection{Podział pracy w zespole}
+
+Prace projektowe zostały rozdzielone pomiędzy czterech członków zespołu zgodnie z zestawieniem przedstawionym w Tabeli~\ref{tab:team_roles}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Podział zadań i odpowiedzialności w zespole projektowym.}
+\label{tab:team_roles}
+\begin{tabular}{@{}p{0.26\textwidth} p{0.70\textwidth}@{}}
+\toprule
+\textbf{Autor} & \textbf{Zakres wykonanych prac} \\
+\midrule
+Piotr Trenzinger & \textbf{Redakcja i weryfikacja raportu:} Opracowanie i skład końcowego sprawozdania w \LaTeX{} oraz koordynacja prac nad prezentacją. Udział w przygotowaniu prezentacji. \\
+\myrowcolour Bartosz Szota & \textbf{Inżynieria danych i scenariusze:} Budowa potoku ETL, pozyskanie i czyszczenie danych Citi Bike, integracja danych pogodowych i kolektora GBFS. Udział w przygotowaniu prezentacji.\\
+Paweł Szostak & \textbf{Model formalny i silnik symulacji:} Opracowanie modelu matematycznego oraz jego implementacja, pisanie testów jednostkowych i weryfikacja poprawności modelu. Udział w przygotowaniu prezentacji. \\
+\myrowcolour Jan van der Brug & \textbf{Wizualizacja i interfejs użytkownika:} Projekt i implementacja interaktywnego dashboardu 3D. Generowanie wykresów raportowych i nagrań wideo. Udział w przygotowaniu prezentacji. \\
+\bottomrule
+\end{tabular}
+\end{table}

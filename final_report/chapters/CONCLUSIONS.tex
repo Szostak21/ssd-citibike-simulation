@@ -1,0 +1,32 @@
+\chapter{PODSUMOWANIE}\label{ch:conclusion}
+
+\section{Synteza osiągniętych efektów i rekomendacja inżynierska}
+
+W ramach projektu zrealizowano w 100\% założony plan badawczo-inżynierski: zbudowano kompletny potok kalibracyjny ETL na danych empirycznych z września 2026 r., własny system ciągłego pozyskiwania migawek GBFS ($2\,684$ migawki), deterministyczny silnik symulacji zdarzeń dyskretnych i symulacji wieloagentowej z metodą wspólnych liczb losowych, interaktywny dashboard 3D oraz moduł weryfikacji statystycznej. Dwuetapowa walidacja krzyżowa na Tygodniu 4 (hipoteza \textbf{H0}) potwierdziła wysoką wierność odwzorowania rzeczywistości. Spośród sześciu hipotez operacyjnych pięć (\textbf{H1, H2/H2b, H3, H4, H6}) zostało potwierdzonych przy $p < 0{,}0001$, a uczciwe odrzucenie hipotezy \textbf{H5} dla pary $C(4)$ vs $B(6)$ ujawniło dokładny próg substytucji floty ($C(6) > B(8)$).
+
+Na podstawie zgromadzonych dowodów sformułowano następującą \textbf{rekomendację inżynierską dla operatora Citi Bike NYC}:
+\begin{enumerate}
+    \item \textbf{Priorytet operacyjny (OPEX):} Wdrożenie \textbf{strategii predykcyjnej C} ($N = 4$ furgonetki o pojemności $K = 25$--$35$ rowerów, horyzont $H = 60\text{ min}$, zmiana 06:00--22:00) z wyprzedzającym opróżnianiem węzłów Midtown i Financial District przed 07:45 oraz ich zasilaniem przed 16:15. Rozwiązanie to redukuje łączne odrzucenia o \textbf{$30{,}0\%$} ($7\,197$ uratowanych operacji/dobę, LoS $93{,}92\%$) przy wydajności $14{,}64\text{ os./km}$ ($+31{,}5\%$ względem strategii reaktywnej).
+    \item \textbf{Dynamiczna modulacja floty:} W dni z prognozowanym opadem ($\ge 0{,}5\text{ mm/h}$) oraz w spokojniejsze weekendy redukcja aktywnej zmiany z $N = 4$ do $N = 2$ furgonetek ($96{,}47\%$ LoS w deszczu, $96{,}05\%$ w weekend) i przekierowanie pozostałych zasobów na prace serwisowe.
+    \item \textbf{Priorytet inwestycyjny (CAPEX + synergia):} Zamiast rozbudowy doków na istniejących stacjach (niski zwrot $+0{,}30\text{ pp}$), budowa \textbf{15 stacji satelitarnych} w odległości $\sim 220\text{--}250\text{ m}$ od głównych ognisk przeciążeń (West Village, Midtown East, Stuyvesant Town). W połączeniu z 4 vanami C (\textbf{S6d}) daje to efekt synergii: poziom obsługi wzrasta do \textbf{$94{,}28\%$} ($-37{,}4\%$ strat) przy jednoczesnym skróceniu przebiegu floty o $15\text{ km/dobę}$.
+\end{enumerate}
+
+\section{Napotkane problemy inżynierskie i zastosowane rozwiązania}
+
+W trakcie realizacji projektu zespół rozwiązał szereg istotnych wyzwań technicznych i metodologicznych:
+\begin{itemize}
+    \item \textbf{Błąd geometrii prostokąta ograniczającego:} Standardowy prostokąt obejmował stacje na Brooklynie po drugiej stronie East River. Problem rozwiązano poprzez ręczne wyznaczenie 19-wierzchołkowego wielokąta \texttt{MANHATTAN\_POLYGON}, domknięcie brzegów węzłem \texttt{EXT} oraz obrót metryki manhattańskiej o kąt $\theta = 29^\circ$.
+    \item \textbf{Brak publicznych archiwów GBFS i cenzurowanie popytu:} Zbudowano bezserwerowy kolektor GitHub Actions wyzwalany z \texttt{cron-job.org}, a pozyskane $2\,684$ migawki pozwoliły odzyskać $+19{,}55\%$ ukrytego popytu w zbiorze kalibracyjnym.
+    \item \textbf{Niespójności identyfikatorów stacji:} W surowych plikach CSV występowały ucięte zera końcowe oraz duplikaty nazw. Wdrożono normalizację \texttt{short\_name}, słownik aliasów oraz rygorystyczne kontrakty danych \texttt{Pydantic} chronione przez 29 testów jednostkowych.
+    \item \textbf{Wysoka złożoność obliczeniowa eksperymentów seryjnych:} Zoptymalizowano strukturę zdarzeń w oparciu o kopiec \texttt{heapq}, wektorowe macierze NumPy oraz wielordzeniowe przetwarzanie równoległe, co pozwoliło wykonać pełną siatkę 30 replikacji CRN w akceptowalnym czasie obliczeniowym.
+\end{itemize}
+
+\section{Krytyczna ocena ograniczeń i kierunki dalszego rozwoju}
+
+Obiektywna ocena opracowanego systemu wskazuje na kilka ograniczeń wynikających z przyjętych założeń upraszczających, które wyznaczają naturalne kierunki dalszych prac:
+\begin{enumerate}
+    \item \textbf{Horyzont jednodobowy z idealnym resetem nocnym:} Model zakłada codzienne wyrównanie stacji o północy do poziomu $\alpha_0 = 50\%$. Rozszerzenie symulacji do horyzontu wielodniowego (np. pełnego tygodnia roboczego) z jawnie modelowaną nocną relokacją statyczną pozwoliłoby uchwycić propagację nierównowagi między kolejnymi dobami.
+    \item \textbf{Heterogeniczność floty (rowery elektryczne):} W rzeczywistym systemie Citi Bike znaczący udział mają rowery elektryczne (\textit{e-bikes}), generujące odrębny strumień popytu i wymagające cyklicznej wymiany rozładowanych baterii przez mobilne zespoły serwisowe.
+    \item \textbf{Stochastyczność ruchu drogowego i sezonowość:} Prędkość furgonetek zależy obecnie deterministycznie od przedziału godzinowego ($11$ vs $18\text{ km/h}$), a kalibracja opiera się na jednym miesiącu. Przyszłe wersje powinny uwzględniać losowe czasy przejazdu z danych o natężeniu ruchu oraz sezonowość całoroczną.
+    \item \textbf{Zaawansowane metody sterowania i prognozowania:} Zastąpienie statycznych tablic intensywności NHPP krótkoterminowymi modelami prognozowania szeregów czasowych oraz połączenie silnika DES z algorytmami uczenia ze wzmocnieniem stanowi obiecujący kierunek dalszej poprawy jakości obsługi sieci.
+\end{enumerate}

@@ -1,0 +1,112 @@
+\documentclass[12pt,notitlepage,oneside]{report}
+\setcounter{secnumdepth}{3}
+\usepackage[table]{xcolor}
+\newcommand{\myrowcolour}{\rowcolor[gray]{0.925}}
+\usepackage{ju_cse_report}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\renewcommand{\algorithmicrequire}{\textbf{Wejście:}}
+\renewcommand{\algorithmicensure}{\textbf{Wyjście:}}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+
+\usepackage{titlesec}
+\usepackage{polski}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+
+\usepackage{hyperref}
+\usepackage{url}
+
+% Zapobieganie wystawaniu długich identyfikatorów na prawy margines
+\emergencystretch=1.5em
+
+% Formatowanie bloków kodu (automatyczne zawijanie długich wierszy)
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    breakatwhitespace=false,
+    columns=fullflexible,
+    frame=single,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    literate={ą}{{\k{a}}}1 {ć}{{\'c}}1 {ę}{{\k{e}}}1 {ł}{{\l{}}}1
+             {ń}{{\'n}}1 {ó}{{\'o}}1 {ś}{{\'s}}1 {ź}{{\'z}}1 {ż}{{\.z}}1
+             {Ą}{{\k{A}}}1 {Ć}{{\'C}}1 {Ę}{{\k{E}}}1 {Ł}{{\L{}}}1
+             {Ń}{{\'N}}1 {Ó}{{\'O}}1 {Ś}{{\'S}}1 {Ź}{{\'Z}}1 {Ż}{{\.Z}}1
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Symulacja dyskretna i optymalizacja relokacji floty rowerów miejskich Citi Bike NYC (Dolny Manhattan)},
+    pdfpagemode=UseOutlines,
+}
+
+% Odkomentuj poniższe linie, aby ukryć spis rysunków lub tabel
+% \suppresslistoffigures
+% \suppresslistoftables
+
+\makeatletter
+\renewcommand\chapter{\thispagestyle{plain}%
+\global\@topnum\z@
+\@afterindentfalse
+\secdef\@chapter\@schapter}
+\makeatother
+
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{%
+\vspace*{36 pt}%
+{\setlength{\parindent}{0pt} \raggedright \normalfont
+\bfseries\Large
+\ifnum \value{secnumdepth}>1
+   \thechapter.\ %
+\fi
+#1\par\nobreak\vspace{24 pt}}}
+\makeatother
+
+\begin{document}
+
+% Rozdział 1: Cel i zakres projektu
+\input{chapters/01-OBJECTIVE.tex}
+\newpage
+
+% Rozdział 2: Charakterystyka problemu (kwerenda literaturowa)
+\input{chapters/02-INTRODUCTION.tex}
+\newpage
+
+% Rozdział 3: Dane porównawcze (źródła danych, filtracja, EDA)
+\input{chapters/03-DATA.tex}
+\newpage
+
+% Rozdział 4: Model formalny (NHPP, OD, DES, VanAgent, Strategie A/B/C)
+\input{chapters/04-MODEL.tex}
+\newpage
+
+% Rozdział 5: Realizacja praktyczna (założenia, sprzęt, oprogramowanie, implementacja)
+\input{chapters/05-IMPLEMENTATION.tex}
+\newpage
+
+% Rozdział 6: Rezultaty symulacji (walidacja H0, eksperymenty S1-S6, wrażliwość, H1-H6)
+\input{chapters/06-OBSERVATIONS.tex}
+\newpage
+
+% Rozdział 7: Dyskusja wyników
+\input{chapters/07-DISCUSSION.tex}
+\newpage
+
+% Rozdział 8: Podsumowanie
+\input{chapters/CONCLUSIONS.tex}
+\newpage
+
+% Bibliografia
+\input{pages/bibliography.tex}
+
+\end{document}

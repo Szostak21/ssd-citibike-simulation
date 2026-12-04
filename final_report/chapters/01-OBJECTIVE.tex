@@ -1,0 +1,62 @@
+\chapter{CEL I ZAKRES PROJEKTU}\label{obj}
+
+\section{Cel projektu}
+
+Współczesne systemy rowerów miejskich czwartej generacji, których sztandarowym przykładem jest nowojorski system \textbf{Citi Bike}, stanowią kluczowy element zrównoważonej mobilności miejskiej. Ich efektywne funkcjonowanie jest jednak silnie zagrożone przez fundamentalny problem \textbf{strukturalnej asymetrii popytu w cyklu dobowym}. W dni robocze poranna fala dojazdów do pracy (07:00--10:00) generuje gwałtowny odpływ rowerów z dzielnic mieszkaniowych (m.in. East Village, Lower East Side, Stuyvesant Town, West Village) oraz jednoczesne zapełnianie stacji dokujących w dzielnicach biurowych i finansowych (Midtown, Financial District). Skutkuje to występowaniem dwóch dualnych zjawisk degradujących poziom obsługi:
+\begin{enumerate}
+    \item \textbf{Pustoszenia stacji} (ang. \textit{starvation}) -- klient przybywający na stację nie może wypożyczyć roweru, co zmusza go do pieszego poszukiwania sąsiedniej stacji lub rezygnacji z usługi.
+    \item \textbf{Przepełnienia stacji} (ang. \textit{congestion / blocking}) -- użytkownik kończący przejazd nie znajduje wolnego doku i zmuszony jest do objazdu sąsiednich stacji.
+\end{enumerate}
+
+W popołudniowym szczycie komunikacyjnym (16:00--19:00) kierunek przepływu ulega odwróceniu: stacje w strefach biurowych gwałtownie pustoszeją, a stacje w dzielnicach mieszkaniowych ulegają zablokowaniu. Aby przeciwdziałać temu zjawisku, operator utrzymuje flotę $N$ furgonetek relokacyjnych o ładowności $K$ rowerów każda, przemieszczających rowery między stacjami z nadwyżką a stacjami deficytowymi.
+
+\textbf{Celem głównym projektu} jest zaprojektowanie, formalna specyfikacja, kalibracja na danych rzeczywistych, walidacja statystyczna oraz praktyczna implementacja hybrydowego symulatora zdarzeń dyskretnych i wieloagentowego dla sieci $383$ stacji Citi Bike na Dolnym Manhattanie ($22\,401$ doków), a następnie wyznaczenie optymalnej strategii zarządzania flotą furgonetek relokacyjnych i rozbudowy infrastruktury.
+
+\newpage
+
+Zgodnie z metodyką \textbf{SMART} cel główny rozpisano na następujące cele szczegółowe:
+\begin{itemize}
+    \item \textbf{Cel 1 - Pozyskanie i kalibracja danych:} Zbudowanie zautomatyzowanego potoku ETL przetwarzającego dane przejazdów z września 2026 r., strumień na żywo GBFS oraz dane meteorologiczne Open-Meteo/NOAA w celu wyestymowania natężeń niejednorodnego procesu Poissona z korektą cenzurowania popytu, wygładzonej macierzy przejść OD oraz mnożnika pogodowego.
+    \item \textbf{Cel 2 - Silnik DES/ABM i walidacja H0:} Implementacja deterministycznego silnika zdarzeń dyskretnych z metodą wspólnych liczb losowych oraz przeprowadzenie dwuetapowej walidacji na niezależnym zbiorze testowym (Tydzień 4: 24--30.09.2026) z osiągnięciem korelacji profilu dobowego $r > 0{,}95$ oraz błędu $\text{MAPE} < 15\%$.
+    \item \textbf{Cel 3 - Strategie relokacji i eksperymenty S1--S6:} Implementacja i porównanie trzech strategii operacyjnych (\textbf{A} -- bazowa bez relokacji dziennej, \textbf{B} -- reaktywna progowa, \textbf{C} -- predykcyjna wyprzedzająca) na $M = 30$ replikacjach CRN dla zmiennej floty $N \in \{1, 2, 4, 6, 8\}$, różnych warunków pogodowych (dzień suchy vs deszczowy), profilu weekendowego oraz wariantów rozbudowy infrastruktury (Scenariusz S6: rozbudowa doków oraz 15 nowych stacji satelitarnych).
+    \item \textbf{Cel 4 - Weryfikacja hipotez i rekomendacja inżynierska:} Statystyczna weryfikacja hipotez badawczych H0--H6 na poziomie istotności $\alpha = 0{,}05$ oraz sformułowanie wytycznych wdrożeniowych dla operatora systemu.
+\end{itemize}
+
+W ramach projektu sformułowano siedem weryfikowalnych hipotez badawczych zestawionych w Tabeli~\ref{tab:hypotheses_def}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Zestawienie hipotez badawczych (H0--H6) oraz kryteriów ich weryfikacji.}
+\label{tab:hypotheses_def}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}c p{0.48\textwidth} p{0.40\textwidth}@{}}
+\toprule
+\textbf{Kod} & \textbf{Treść hipotezy badawczej} & \textbf{Kryterium weryfikacji} \\
+\midrule
+\textbf{H0} & \textbf{Walidacja modelu:} Symulator skalibrowany na Tygodniach 1--3 wiernie odtwarza dobowy profil popytu, rozkład czasów przejazdu oraz dynamikę zapełnienia stacji w Tygodniu 4. & Korelacja $r > 0{,}95$, \newline $\text{MAPE} < 15\%$, \newline test K--S ($p > 0{,}05$) oraz zgodność z GBFS. \\
+\myrowcolour
+\textbf{H1} & \textbf{Skuteczność relokacji reaktywnej:} Dzienna relokacja reaktywna (Scenariusz B, $N=4$) istotnie statystycznie redukuje utracone wypożyczenia względem Scenariusza A ($N=0$). & Sparowany test $t$-Studenta / Wilcoxona na 30 replikacjach CRN ($\alpha = 0{,}05$). \\
+\textbf{H2} & \textbf{Przewaga predykcji nad reaktywnością:} Przy równej flocie ($N=4$) strategia predykcyjna C osiąga istotnie mniej odrzuconych wypożyczeń (\textbf{H2}) oraz krótszy czas niedostępności stacji (\textbf{H2b}) niż strategia B. & Sparowany test dla ilości odrzuceń oraz czasu niedostępności stacji (C vs B, $N=4$). \\
+\myrowcolour
+\textbf{H3} & \textbf{Efektywność kosztowa kilometra:} Strategia C zapewnia wyższą liczbę uratowanych operacji w przeliczeniu na 1 przejechany kilometr furgonetki niż strategia B. & Porównanie wskaźnika \newline $\eta = \Delta\text{obsłużeni} / \text{van\_km}$ [os./km] (C vs B). \\
+\textbf{H4} & \textbf{Prawo malejących przychodów skali floty:} Zależność poziomu obsługi od liczby vanów $N \in \{1, 2, 4, 6, 8\}$ jest wklęsła i wykazuje punkt nasycenia Pareto. & Test przyrostów krańcowych $\Delta\text{LoS}/\Delta N$ dla $N=1\to 2$ vs $N=6\to 8$. \\
+\myrowcolour
+\textbf{H5} & \textbf{Substytucja floty inteligencją algorytmu:} Mniejsza flota predykcyjna C ($N=4$) przewyższa większą flotę reaktywną B ($N=6$) pod względem poziomu obsługi. & Jednostronny test sparowany dla $C(N=4) > B(N=6)$ \newline ($\alpha = 0{,}05$). \\
+\textbf{H6} & \textbf{Wrażliwość na opady deszczu:} Opady ($\ge 0{,}5\text{ mm/h}$) istotnie obniżają popyt i pozwalają zredukować flotę o połowę ($N=2$) przy zachowaniu niższego odsetka odrzuceń niż dla $N=4$ w dzień suchy. & Analiza scenariuszowa \texttt{rain} ($N=2$) vs \texttt{dry} ($N=4$). \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\newpage
+
+\section{Oczekiwane rezultaty}
+
+Zakres projektu obejmuje dostarczenie kompletnego systemu analityczno-symulacyjnego o ściśle zdefiniowanych cechach funkcjonalnych, ilościowych i jakościowych:
+\begin{enumerate}
+    \item \textbf{Powtarzalny potok danych (ETL) i zbiór skalibrowanych parametrów:} Zestaw skryptów (\texttt{00\_download\_data.py}, \texttt{01\_prepare\_data.py}, \texttt{sync\_gbfs.py}) generujący oczyszczoną bazę stacji (\texttt{stations.json}), tabelę intensywności popytu (\texttt{lambda\_15min.parquet}) oraz macierz przejść i czasów jazdy (\texttt{od\_matrix.parquet}), walidowane kontraktami danych Pydantic.
+    \item \textbf{Wydajny silnik symulacji DES/ABM z obsługą CRN:} Modułowa aplikacja w języku Python (\texttt{src/engine/}, \texttt{src/strategies/}) umożliwiająca zarówno pojedyncze przebiegi dobowe z zapisem 15-minutowych migawek stanu, jak i eksperymenty seryjne (\texttt{03\_batch\_experiments.py}) oraz analizę scenariuszy infrastrukturalnych (\texttt{run\_s6\_infrastructure.py}).
+    \item \textbf{Moduł weryfikacji statystycznej i raportowania:} Pakiet analityczny \newline (\texttt{src/analytics/}, \texttt{src/viz/}) obliczający 95\% przedziały ufności, przeprowadzający testy Shapiro--Wilka, $t$-Studenta, Wilcoxona i Kołmogorowa--Smirnowa oraz generujący wykresy.
+    \item \textbf{Interaktywny dashboard wizualizacyjny 3D:} Aplikacja webowa w \texttt{Streamlit} + \texttt{PyDeck} (\texttt{04\_dashboard\_app.py}) prezentująca animację zapełnienia 383 stacji w 3D oraz ruch furgonetek relokacyjnych w trybie porównawczym, uzupełniona o nagrania wideo (\texttt{demo\_dashboard\_60s.mp4/.webm}).
+    \item \textbf{Udokumentowana jakość oprogramowania:} Zestaw 29 testów automatycznych \texttt{pytest} pokrywających kontrakty danych, potok ETL, silnik DES, analizę EDA, walidację oraz moduł statystyczny, wraz ze statyczną kontrolą jakości kodu poprzez \texttt{ruff}.
+    \item \textbf{Sprawozdanie końcowe i rekomendacja inżynierska:} Niniejsza dokumentacja zawierająca kompletną analizę przebiegu projektu, wyniki dla scenariuszy S1--S6, analizę wrażliwości hiperparametrów ($K, H, \text{progi}$) oraz praktyczny plan wdrożeniowy dla operatora.
+\end{enumerate}

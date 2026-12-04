@@ -1,0 +1,2 @@
+% Tytuł projektu
+Symulacja dyskretna i optymalizacja relokacji floty rowerów miejskich Citi Bike NYC na Dolnym Manhattanie

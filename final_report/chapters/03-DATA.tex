@@ -1,0 +1,121 @@
+\chapter{DANE PORÓWNAWCZE}\label{ch:data}
+
+Wiarygodna kalibracja oraz walidacja symulatora systemu miejskiego wymaga wieloźródłowych danych referencyjnych odzwierciedlających zarówno popyt użytkowników, fizyczny stan infrastruktury, jak i pogodę. Wszystkie dane wykorzystane w projekcie pochodzą z otwartych, udokumentowanych źródeł.
+
+\section{Źródła danych i podział czasowy}
+
+W badaniu zintegrowano trzy komplementarne strumienie danych:
+\begin{enumerate}
+    \item \textbf{Historyczne dane przejazdów Citi Bike (\texttt{2026-09}):} Publiczne archiwum operatora Lyft / NYC Bike Share \cite{CitiBikeData} obejmujące pełny wrzesień 2026 r. (5 plików CSV, łącznie $4\,982\,855$ surowych rekordów przejazdów w całym Nowym Jorku). Każdy rekord zawiera znaczniki czasu rozpoczęcia i zakończenia podróży, identyfikatory i nazwy stacji źródłowej oraz docelowej, a także współrzędne geograficzne.
+    \item \textbf{Strumień statusów stacji na żywo (GBFS):} Standard \textit{General Bikeshare Feed Specification} v1.1 \cite{NABSA_GBFS} udostępniający pliki \texttt{station\_information.json} (pojemność doków i geometria stacji) oraz \texttt{station\_status.json} (bieżąca liczba dostępnych rowerów i wolnych doków). Ponieważ archiwa historyczne GBFS nie są publicznie udostępniane przez operatora, zespół zaprojektował i uruchomił własny, autonomiczny kolektor oparty na GitHub Actions wyzwalany co 15 minut zewnętrznym harmonogramem i archiwizujący migawki w formacie Parquet na wydzielonej gałęzi \texttt{data-gbfs}. Na potrzeby finalnych eksperymentów zgromadzono i zsynchronizowano \textbf{$2\,684$ migawki GBFS}, które posłużyły do wyznaczenia współczynnika ekspozycji oraz poziomu zapełnienia stacji.
+    \item \textbf{Dane meteorologiczne (Open-Meteo / NOAA Central Park):} Godzinowe szeregi czasowe temperatury powietrza (\texttt{temp\_c}) oraz sumy opadów atmosferycznych (\texttt{precip\_mm}) pobrane z serwisu Open-Meteo \cite{OpenMeteo} dla współrzędnych stacji referencyjnej Central Park ($40{,}7829^\circ\text{N}$, $-73{,}9654^\circ\text{E}$) i zapisane w pliku \path{data/external/weather_hourly.csv}.
+\end{enumerate}
+
+W celu przeprowadzenia niezależnej walidacji czasowej, miesiąc referencyjny podzielono na dwa rozłączne zbiory:
+\begin{itemize}
+    \item \textbf{Zbiór kalibracyjny (\texttt{split = "calib"}, 1--23 września 2026):} $15$ dni roboczych oraz $8$ dni weekendowych i świątecznych.
+    \item \textbf{Zbiór walidacyjny (\texttt{split = "valid"}, 24--30 września 2026):} $5$ dni roboczych ($4$ dni pogodne oraz $1$ ulewny poniedziałek \texttt{2026-09-28} z opadem $13{,}7\text{ mm}$) oraz $2$ dni weekendowe, wykorzystane wyłącznie do weryfikacji hipotezy \textbf{H0}.
+\end{itemize}
+
+\section{Filtracja przestrzenna i charakterystyka sieci}
+
+Zastosowanie standardowego prostokąta ograniczającego dla Dolnego Manhattanu wprowadza istotny błąd geometryczny. W celu precyzyjnego wydzielenia obszaru zdefiniowano 19-wierzchołkowy wielokąt \texttt{MANHATTAN\_POLYGON}.
+
+W procesie czyszczenia danych wykonano normalizację identyfikatorów stacji, scalenie duplikatów o tej samej nazwie, odrzucenie stacji nieakwtynych ($<30$ przejazdów miesięcznie) oraz odfiltrowanie anomalii czasowych (pętle na tę samą stację $<60\text{ s}$ oraz przejazdy $>4\text{ h}$). Wszystkie przejazdy przekraczające granice wielokąta domknięto za pomocą wirtualnego węzła zewnętrznego \texttt{EXT} o nieskończonej pojemności. Zestawienie parametrów wynikowej sieci przedstawia Tabela~\ref{tab:network_params}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Charakterystyka wyfiltrowanej sieci Dolnego Manhattanu i zbioru danych (\texttt{2026-09}).}
+\label{tab:network_params}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r@{}}
+\toprule
+\textbf{Parametr sieci i zbioru danych} & \textbf{Wartość empiryczna} \\
+\midrule
+Liczba aktywnych stacji w wielokącie Dolnego Manhattanu ($N_{\text{st}}$) & \textbf{383 stacje} \\
+\myrowcolour
+Łączna pojemność doków w badanym obszarze ($\sum C_i$) & \textbf{22\,401 doków} \\
+Średnia / mediana pojemności stacji & \textbf{58,5 / 56 doków} \\
+\myrowcolour
+Średnia liczba stacji sąsiednich w promieniu $R \le 500\text{ m}$ & \textbf{11,8 stacji} \\
+Łączna liczba oczyszczonych przejazdów powiązanych z obszarem & \textbf{2\,685\,269 przejazdów} \\
+\myrowcolour
+-- zbiór kalibracyjny (1--23.09: 15 dni rob. / 8 week.) & \textbf{2\,183\,859} (1\,642\,239 / 541\,620) \\
+-- zbiór walidacyjny (24--30.09, Tydzień 4: 5 rob. / 2 week.) & \textbf{501\,410} (455\,243 / 46\,167) \\
+\myrowcolour
+Udział wjazdów z węzła zewnętrznego & \textbf{12,46\%} \\
+Udział wyjazdów poza obszar & \textbf{12,69\%} \\
+\myrowcolour
+Liczba niezerowych krotek w macierzy OD & \textbf{5\,069\,952} \\
+Mediana / średnia czasu przejazdu & \textbf{631 s (10,5 min) / 832,1 s (13,9 min)} \\
+\myrowcolour
+Wykalibrowany mnożnik popytu w deszczu ($w_{\text{rain}}$) & \textbf{0,55} ($-45\%$ vs pogoda sucha) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Analiza eksploracyjna danych (EDA)}
+
+Empirycznym dowodem uzasadniającym konieczność aktywnej relokacji floty jest przestrzenny i dobowy rozkład bilansu netto stacji $\Delta_i = \text{zwroty}_i - \text{wypożyczenia}_i$ w dni robocze (Rys.~\ref{fig:eda_spatial}).
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig1_spatial_asymmetry}
+    \caption{Dobowa asymetria przestrzenna popytu w dni robocze na Dolnym Manhattanie (okres kalibracji 1--23.09.2026). Panel A: szczyt poranny (07:00--10:00). Panel B: szczyt popołudniowy (16:00--19:00).}
+    \label{fig:eda_spatial}
+\end{figure}
+
+W szczycie porannym (07:00--10:00) aż \textbf{172 stacje} odnotowują silny deficyt netto ($\Delta < -3$ rowery w ciągu 3 godzin), skupiony w pasmie mieszkaniowym East Village, Stuyvesant Town, Lower East Side i West Village. Równocześnie \textbf{181 stacji} w Midtown East/West oraz Financial District doświadcza gwałtownego napływu przekraczającego $+80\dots+129$ rowerów na stację. W szczycie popołudniowym (16:00--19:00) wektor przepływu ulega lustrzanemu odwróceniu (\textbf{212 stacji} silnego drenażu wobec \textbf{120 stacji} napływu). Najbardziej skrajne węzły zestawiono w Tabeli~\ref{tab:eda_extremes}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Stacje o najbardziej skrajnym porannym deficycie oraz nadmiarze rowerów w dni robocze (07:00--10:00).}
+\label{tab:eda_extremes}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l l r r r@{}}
+\toprule
+\textbf{Typ anomalii rano} & \textbf{ID stacji} & \textbf{Nazwa stacji} & \textbf{Poj. $C_i$} & \textbf{$\Delta_{\text{AM}}$ (07--10)} & \textbf{$\Delta_{\text{PM}}$ (16--19)} \\
+\midrule
+Poranny deficyt & \texttt{5886.13} & E 20 St \& FDR Dr (Stuyvesant Town) & 56 & \textbf{$-245{,}9$} & $-172{,}8$ \\
+\myrowcolour
+Poranny deficyt & \texttt{5997.10} & W 12 St \& Hudson St (West Village) & 45 & \textbf{$-164{,}6$} & $-202{,}3$ \\
+Poranny deficyt & \texttt{6115.06} & Hudson St \& W 13 St & 56 & \textbf{$-140{,}0$} & $-408{,}0$ \\
+\myrowcolour
+Poranny deficyt & \texttt{6575.03} & E 51 St \& 2 Ave & 56 & \textbf{$-110{,}8$} & $-185{,}6$ \\
+Poranny deficyt & \texttt{5847.10} & Greenwich St \& Christopher St & 74 & \textbf{$-109{,}4$} & $-25{,}7$ \\
+\midrule
+\myrowcolour
+Poranny nadmiar & \texttt{6492.08} & 9 Ave \& W 33 St (Penn Station) & 94 & \textbf{$+129{,}0$} & $-148{,}4$ \\
+Poranny nadmiar & \texttt{6584.12} & E 47 St \& Park Ave (Midtown East) & 81 & \textbf{$+105{,}6$} & $-149{,}4$ \\
+\myrowcolour
+Poranny nadmiar & \texttt{5470.10} & Greenwich St \& Hubert St (Tribeca) & 35 & \textbf{$+93{,}4$} & $-102{,}4$ \\
+Poranny nadmiar & \texttt{6173.08} & Broadway \& W 25 St (Flatiron) & 109 & \textbf{$+85{,}1$} & $-80{,}4$ \\
+\myrowcolour
+Poranny nadmiar & \texttt{6432.11} & E 40 St \& Park Ave (Grand Central) & 123 & \textbf{$+82{,}3$} & $-124{,}8$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Rysunek~\ref{fig:eda_diurnal} ilustruje kontrast między dwuszczytowym profilem dnia roboczego a łagodnym, jednomodalnym profilem weekendowym. Na panelu B widoczny jest wyraźny napływ poranny do strefy Midtown ($\ge 40{,}752^\circ\text{N}$) oraz gwałtowny popołudniowy drenaż sięgający średnio $-20\text{ rowerów/stację/h}$.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig2_diurnal_asymmetry}
+    \caption{Panel A: Dobowy profil intensywności wypożyczeń dla dni roboczych (surowe $\lambda_{\text{raw}}$ vs skorygowane o cenzurowanie $\lambda$) oraz weekendów. Panel B: Mapa cieplna średniego godzinowego bilansu netto stacji w pięciu strefach szerokości geograficznej.}
+    \label{fig:eda_diurnal}
+\end{figure}
+
+\newpage
+
+Analiza diagnostyczna parametrów kalibracji (Rys.~\ref{fig:eda_calib}) potwierdza również dwa istotne zjawiska:
+\begin{itemize}
+    \item \textbf{Korekta cenzurowania popytu:} Średnia dostępność stacji w danych GBFS dla dni roboczych wyniosła $90{,}38\%$, przy czym w $18{,}93\%$ okien czasowo-stacyjnych występowała niepełna ekspozycja ($\text{exposure\_frac} < 1{,}0$). Uwzględnienie korekty ujawniło $+19{,}55\%$ ukrytego popytu w zbiorze kalibracyjnym (wzrost z $90\,220$ surowych transakcji do $107\,860$ potencjalnych zgłoszeń; po pełnej synchronizacji $2\,684$ migawek GBFS średni dobowy popyt w 30 replikacjach CRN wynosi $101\,973 \pm 113$ prób/dobę).
+    \item \textbf{Rozkład czasu przejazdu:} Empiryczne czasy trwania przejazdów wykazują prawostronną skośność dobrze opisywaną rozkładem log-normalnym o globalnych parametrach $\mu = 6{,}437$ oraz $\sigma = 0{,}764$.
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig3_calibration_diagnostics}
+    \caption{Diagnostyka kalibracji: (A) empiryczny rozkład czasu przejazdu z dopasowaniem log-normalnym, (B) dobowy profil ekspozycji stacji z GBFS, (C) godzinowy profil odrzuceń w przebiegu bazowym Scenariusza A.}
+    \label{fig:eda_calib}
+\end{figure}

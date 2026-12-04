@@ -1,0 +1,2 @@
+% Numery albumu (opcjonalne, obecnie zawarte w StudentName.txt)
+XXXXXX
